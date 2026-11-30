@@ -7,10 +7,11 @@ export const friendsApi = {
   /**
    * Get confirmed friends of the authenticated user with optional search query.
    */
-  async getFriends({ query = '', page = 1 } = {}) {
+  async getFriends({ query = '', page = 1, per_page = 12 } = {}) {
     const params = new URLSearchParams()
     if (query) params.append('q', query)
     if (page > 1) params.append('page', page.toString())
+    params.append('per_page', String(per_page))
 
     const qs = params.toString() ? `?${params.toString()}` : ''
     const res = await apiClient(`/friends/get-friends${qs}`)
@@ -20,8 +21,9 @@ export const friendsApi = {
   /**
    * Get pending incoming and outgoing friend requests + counts.
    */
-  async getRequests() {
-    const res = await apiClient('/friends/get-friend-requests')
+  async getRequests({ incoming_page = 1, outgoing_page = 1, per_page = 12 } = {}) {
+    const params = new URLSearchParams({ incoming_page: String(incoming_page), outgoing_page: String(outgoing_page), per_page: String(per_page) })
+    const res = await apiClient(`/friends/get-friend-requests?${params}`)
     return res.data
   },
 
@@ -80,17 +82,27 @@ export const friendsApi = {
    * Search users by name, username, or phone number.
    */
   async findUsers(query) {
-    if (!query || query.trim().length < 2) return []
-    const res = await apiClient(`/friends/find-friends?q=${encodeURIComponent(query.trim())}`)
+    const res = await friendsApi.findUsersPage(query)
     return res.data || []
+  },
+
+  async findUsersPage(query, { page = 1, per_page = 12 } = {}) {
+    if (!query || query.trim().length < 2) return { data: [], meta: { current_page: 1, last_page: 1, total: 0, per_page } }
+    const params = new URLSearchParams({ q: query.trim(), page: String(page), per_page: String(per_page) })
+    return apiClient(`/friends/find-friends?${params}`)
   },
 
   /**
    * Get suggested friends based on locality and mutual connections.
    */
   async getSuggestions() {
-    const res = await apiClient('/friends/get-friend-suggestions')
+    const res = await friendsApi.getSuggestionsPage()
     return res.data || []
+  },
+
+  async getSuggestionsPage({ page = 1, per_page = 12 } = {}) {
+    const params = new URLSearchParams({ page: String(page), per_page: String(per_page) })
+    return apiClient(`/friends/get-friend-suggestions?${params}`)
   },
 
   /**

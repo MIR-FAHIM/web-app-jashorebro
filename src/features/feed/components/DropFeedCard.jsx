@@ -1,55 +1,39 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, Share2, Check, Clock, Users } from 'lucide-react'
+import { ArrowRight, Clock } from 'lucide-react'
+import { useLocale } from '@/shared/i18n/LocaleProvider'
+import { dropFacts } from '@/features/drops/model/dropLifecycle'
 import { FeedCardShell } from './FeedCardShell'
-import { Button } from '@/shared/ui/Button'
-import { ImInButton } from '@/features/drops/components/ImInButton'
-import { DropProgress } from '@/features/drops/components/DropProgress'
-import { useDropInterest } from '@/features/drops/model/useDropInterest'
-import { formatDropDeadline } from '@/features/drops/model/dropLifecycle'
-import { resolveImageUrl } from '@/shared/lib/mediaUrl'
+import { FeedProductSummary, FeedShareButton, numericPrice } from './FeedCardParts'
 
 export function DropFeedCard({ item, onOpenFeedback }) {
-  const initialDrop = useMemo(() => ({
-    ...(item.drop_details || item),
-    id: item.drop_details?.id || item.source_id || item.id,
-    viewer_state: item.drop_details?.viewer_state || item.viewer_state,
-  }), [item])
-  const { drop, facts, busy, error, toggleInterest } = useDropInterest(initialDrop)
-  const [shareMessage, setShareMessage] = useState('')
-  const product = drop.product || item.product || {}
-  const detailsPath = `/drops/${drop.id}`
-  const deadline = formatDropDeadline(drop.end_at)
-  const share = async () => {
-    try {
-      await navigator.clipboard.writeText(`${window.location.origin}${detailsPath}`)
-      setShareMessage('Copied')
-    } catch { setShareMessage('Open the Drop and copy its page address.') }
-  }
-  return (
-    <FeedCardShell item={item} onOpenFeedback={onOpenFeedback}>
-      <Link to={detailsPath} className="group/drop flex min-w-0 flex-col items-start gap-4 rounded-2xl border border-line bg-field-bg p-4 transition hover:border-brand/40 sm:flex-row">
-        <div className="relative size-24 shrink-0 overflow-hidden rounded-xl border border-line bg-surface sm:size-28">{(drop.image || product.image || item.image) ? <img src={resolveImageUrl(drop.image || product.image || item.image)} alt="" className="size-full object-cover" /> : <div className="flex size-full items-center justify-center p-2 text-center text-xs text-muted">No photo</div>}</div>
-        <div className="min-w-0 flex-1 space-y-3 [overflow-wrap:anywhere]">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-brand">Price Drop · {facts.statusLabel}</p>
-          <h3 className="text-base font-semibold text-ink group-hover/drop:text-brand">{drop.title || product.title}</h3>
-          <DropProgress currentParticipants={facts.qualifying} targetParticipants={facts.target} retailPrice={drop.retail_price ?? drop.retailPrice ?? product.base_price} groupPrice={drop.group_price ?? drop.groupPrice} status={drop.status} />
-          {deadline && <p className="flex items-start gap-1.5 text-xs text-muted"><Clock size={13} className="mt-0.5 shrink-0" /><span>Deadline: {deadline} · Bangladesh time</span></p>}
-        </div>
-      </Link>
-      <div className="mt-4 min-w-0 space-y-3 border-t border-line/60 pt-3">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted"><Users size={14} className="text-brand" /><span>{facts.interestCount} interested · interest does not count toward the target</span></div>
-        {facts.reserved && <p className="text-xs text-soft">You have a conditional order reservation.</p>}
-        {facts.confirmed && <p className="text-xs text-success">Your participation is confirmed. New orders are closed.</p>}
-        {error && <p role="alert" className="text-xs text-danger">{error}</p>}
-        {shareMessage && <p role="status" className="text-xs text-muted">{shareMessage}</p>}
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={share} className="text-xs">{shareMessage === 'Copied' ? <Check size={14} /> : <Share2 size={14} />}<span>Share</span></Button>
-          <ImInButton isJoined={facts.interested} onToggleJoin={toggleInterest} isLoading={busy} disabled={!facts.canExpressInterest} size="sm" className="w-auto min-w-28 text-xs" />
-          <Link to={detailsPath} className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl bg-brand px-3 text-xs font-semibold text-on-brand">View Drop <ArrowUpRight size={14} /></Link>
-        </div>
-        {!facts.canOrder && <p className="text-xs text-muted">{facts.unavailableReason}</p>}
-      </div>
-    </FeedCardShell>
-  )
+  const { t, formatDate, formatMoney } = useLocale()
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 15000); return () => clearInterval(timer) }, [])
+  const drop = { ...(item.drop_details || item), id: item.drop_details?.id || item.source_id || item.id, viewer_state: item.drop_details?.viewer_state || item.viewer_state }
+  const facts = dropFacts(drop, now)
+  const product = drop.product || item.product
+  const path = drop.id ? `/drops/${encodeURIComponent(drop.id)}` : null
+  const amount = numericPrice(drop.group_price ?? drop.groupPrice ?? item.commerce?.price)
+  const price = amount === null ? t('feedCard.priceUnavailable') : formatMoney(amount)
+  const variant = drop.variant_name || drop.product_variant_name || drop.variant?.name
+  const status = drop.status === 'succeeded' ? 'succeeded' : ['cancelled', 'failed', 'expired'].includes(drop.status) ? drop.status
+    : facts.notStarted ? 'scheduled' : facts.hasEnded ? 'ended' : drop.status === 'active' ? 'active' : 'unavailable'
+  const previewProduct = product ? { ...product, image: drop.image || product.image || item.image } : null
+  return <FeedCardShell item={item} onOpenFeedback={onOpenFeedback}>
+    <p className="text-xs font-semibold text-soft">{t(`feedCard.dropStatus.${status}`)}</p>
+    {previewProduct ? <FeedProductSummary product={previewProduct} to={path} showPrice={false} title={drop.title || product.title} subtitle={drop.title && drop.title !== product.title ? product.title : null} /> : <h3 className="break-words text-base font-semibold text-ink">{drop.title || t('feedCard.type.drop')}</h3>}
+    {variant && <p className="break-words text-xs text-muted">{t('feedCard.dropVariant', { variant })}</p>}
+    <div className="space-y-2 rounded-xl bg-brand/5 p-3">
+      <p className="text-xs text-muted">{t(status === 'succeeded' ? 'feedCard.acceptedPrice' : ['failed', 'expired', 'cancelled', 'ended'].includes(status) ? 'feedCard.listedDropPrice' : 'feedCard.conditionalPrice')}</p>
+      <p className="text-lg font-bold text-ink">{price}</p>
+      <p className="text-sm text-soft">{facts.target > 0 ? t('feedCard.dropBuyers', { count: facts.qualifying, target: facts.target }) : t('feedCard.acceptedBuyers', { count: facts.qualifying })}</p>
+      {facts.target > 0 && status === 'active' && <div role="progressbar" aria-label={t('feedCard.dropProgress')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={facts.progress} aria-valuetext={t('feedCard.dropBuyers', { count: facts.qualifying, target: facts.target })} className="h-1.5 overflow-hidden rounded-full bg-line"><div style={{ width: `${facts.progress}%` }} className="h-full bg-brand" /></div>}
+      <p className="text-xs leading-relaxed text-muted">{t(status === 'succeeded' ? 'feedCard.dropSucceeded' : ['failed', 'expired', 'cancelled', 'ended'].includes(status) ? 'feedCard.dropClosed' : 'feedCard.dropCondition')}</p>
+    </div>
+    {drop.end_at && formatDate(drop.end_at) && <p className="flex items-start gap-1.5 text-xs text-muted"><Clock size={14} aria-hidden="true" className="mt-0.5 shrink-0" /><span>{t('feedCard.dropDeadline', { date: formatDate(drop.end_at, { hour: 'numeric', minute: '2-digit' }) })}</span></p>}
+    {facts.confirmed ? <p className="text-xs text-soft">{t('feedCard.yourConfirmedOrder')}</p> : facts.reserved && <p className="text-xs text-soft">{t('feedCard.yourReservation')}</p>}
+    {status === 'active' && !facts.canOrder && <p className="text-xs text-muted">{t('feedCard.dropNotOrdering')}</p>}
+    <div className="flex flex-wrap items-start gap-2 border-t border-line pt-3">{path && <><Link to={path} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-on-brand">{t('feedCard.viewDrop')}<ArrowRight size={15} aria-hidden="true" /></Link><FeedShareButton path={path} title={drop.title || product?.title || t('feedCard.type.drop')} /></>}</div>
+  </FeedCardShell>
 }

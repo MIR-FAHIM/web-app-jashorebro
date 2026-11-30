@@ -87,7 +87,7 @@ export function AdminHeader({ onOpenSidebar }) {
               {user?.name || 'Administrator'}
             </p>
             <p className="text-[10px] text-slate-400">
-              {user?.phone || 'admin@jashorebro.com'}
+              {user?.phone || 'admin@addabuy.com'}
             </p>
           </div>
 

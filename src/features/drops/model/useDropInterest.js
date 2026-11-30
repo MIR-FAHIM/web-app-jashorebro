@@ -3,8 +3,11 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/features/auth/model/authContext'
 import { communityApi } from '@/features/community/api/communityApi'
 import { dropFacts } from './dropLifecycle'
+import { useLocale } from '@/shared/i18n/LocaleProvider'
+import { translateApiError } from '@/shared/i18n/errors'
 
 export function useDropInterest(initialDrop) {
+  const { t } = useLocale()
   const { isAuthenticated, user, isLoading: isAuthLoading } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
@@ -33,7 +36,7 @@ export function useDropInterest(initialDrop) {
           setDrop(updated)
           setViewerReady(true)
         })
-        .catch((failure) => { if (sequence.current === request) setError(failure.message || 'Refresh this Drop to check your interest status.') })
+        .catch((failure) => { if (sequence.current === request) setError(failure) })
     }
     return () => { sequence.current += 1 }
   }, [initialDrop?.id, user?.id])
@@ -41,7 +44,7 @@ export function useDropInterest(initialDrop) {
     const timer = setInterval(() => setNow(Date.now()), 15000)
     return () => clearInterval(timer)
   }, [])
-  const facts = { ...dropFacts(drop, now), canExpressInterest: viewerReady && !isAuthLoading && dropFacts(drop, now).canExpressInterest }
+  const facts = { ...dropFacts(drop, now, t), canExpressInterest: viewerReady && !isAuthLoading && dropFacts(drop, now).canExpressInterest }
   const toggleInterest = async (event) => {
     event?.stopPropagation?.()
     if (inFlight.current || isAuthLoading || !viewerReady) return
@@ -60,7 +63,7 @@ export function useDropInterest(initialDrop) {
       if (!updated || Number(updated.id) !== Number(drop.id) || !updated.viewer_state) throw new Error('The updated interest status could not be verified. Refresh this Drop before trying again.')
       setDrop(updated)
     } catch (failure) {
-      if (sequence.current === request) setError(failure.message || 'Unable to update interest. Please retry.')
+      if (sequence.current === request) setError(failure)
     } finally {
       if (sequence.current === request) {
         inFlight.current = false
@@ -68,5 +71,5 @@ export function useDropInterest(initialDrop) {
       }
     }
   }
-  return { drop, facts, busy, error, toggleInterest }
+  return { drop, facts, busy, error: error ? translateApiError(error, t, 'products11.interestError') : '', toggleInterest }
 }

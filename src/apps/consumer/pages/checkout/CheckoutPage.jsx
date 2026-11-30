@@ -1,3 +1,5 @@
+import { useLocale } from '@/shared/i18n/LocaleProvider'
+import { translateApiError } from '@/shared/i18n/errors'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Check, CreditCard, MapPin, ShoppingBag, AlertCircle, PlusCircle } from 'lucide-react'
@@ -5,8 +7,8 @@ import { Card } from '@/shared/ui/Card'
 import { Button } from '@/shared/ui/Button'
 import { Badge } from '@/shared/ui/Badge'
 import { getCartCheckoutIssue, useCart } from '@/features/cart/model/cartContext'
+import { localizeCartIssue, addressLabel } from '@/features/checkout/model/checkoutMessages'
 import { useAuth } from '@/features/auth/model/authContext'
-import { formatCurrency } from '@/shared/lib/formatCurrency'
 import { checkoutApi } from '@/features/checkout/api/checkoutApi'
 import { addressesApi } from '@/shared/api/addressesApi'
 import { AddressFormModal } from '@/features/addresses/components/AddressFormModal'
@@ -27,10 +29,10 @@ function validMoney(value) {
   return (typeof value === 'number' || typeof value === 'string') && String(value).trim() !== '' && Number.isFinite(Number(value)) && Number(value) >= 0
 }
 
-function checkedQuote(data, requestedItems) {
+function checkedQuote(data, requestedItems, t) {
   if (!data || !['subtotal', 'shipping_fee', 'discount_amount', 'total_amount'].every((field) => validMoney(data[field])) ||
     !Array.isArray(data.items) || data.items.length !== requestedItems.length) {
-    throw new Error('The order total could not be checked. Please retry pricing.')
+    throw new Error('commerce11.checkout.quoteInvalid')
   }
   // The endpoint returns lines in request order. Matching only product IDs would
   // confuse variants or separate shop / campaign lines.
@@ -40,16 +42,16 @@ function checkedQuote(data, requestedItems) {
       (line.variant_id == null ? null : Number(line.variant_id)) !== (requested.variant_id == null ? null : Number(requested.variant_id)) ||
       line.purchase_mode !== requested.purchase_mode || Number(line.quantity) !== Number(requested.quantity) ||
       !validMoney(line.unit_price) || !validMoney(line.line_total)) {
-      throw new Error('Some product prices could not be checked. Please retry pricing.')
+      throw new Error('commerce11.checkout.linesInvalid')
     }
     if (requested.attribution_token && !['verified', 'ineligible', 'none', 'overridden'].includes(line.referral_status)) {
-      throw new Error('Recommendation verification is unavailable. Please retry pricing before placing this order.')
+      throw new Error('commerce11.checkout.referralInvalid')
     }
     if (requested.purchase_mode === 'group_buy' &&
       (Number(line.campaign?.id) !== Number(requested.campaign_id) || !validMoney(line.campaign?.group_price) ||
         !Number.isInteger(Number(line.campaign?.target_participants)) || Number(line.campaign.target_participants) < 2 ||
         !/^[a-f0-9]{64}$/.test(line.campaign_terms_hash || ''))) {
-      throw new Error('The Price Drop conditions could not be checked. Reopen the Drop or retry pricing before ordering.')
+      throw new Error('commerce11.checkout.dropConditionsError')
     }
     return { ...line, unit_price: Number(line.unit_price), line_total: Number(line.line_total) }
   })
@@ -65,10 +67,11 @@ function samePricing(left, right) {
 }
 
 export default function CheckoutPage() {
+  const { t, formatMoney, formatDate } = useLocale()
   const navigate = useNavigate()
   const location = useLocation()
   const { items, itemCount, clearCart } = useCart()
-  const checkoutIssue = getCartCheckoutIssue(items)
+  const checkoutIssue = localizeCartIssue(getCartCheckoutIssue(items), t)
   const { user, isAuthenticated, isLoading: isAuthLoading } = useAuth()
   const mountedRef = useRef(false)
   useEffect(() => {
@@ -91,6 +94,7 @@ export default function CheckoutPage() {
   const [addressRetry, setAddressRetry] = useState(0)
   const [addressOwner, setAddressOwner] = useState(null)
   const [addressModalOpen, setAddressModalOpen] = useState(false)
+  const readError = (value, fallback) => typeof value === 'string' ? translateApiError({ message: value }, t, fallback) : translateApiError(value, t, fallback)
   const [form, setForm] = useState({
     name: user?.name || '', phone: user?.phone || '', address: '', upazila: '', district: '', paymentMethod: 'cod', notes: '',
   })
@@ -114,7 +118,7 @@ export default function CheckoutPage() {
     addressesApi.getAddresses()
       .then((list) => {
         if (!active) return
-        if (!Array.isArray(list)) throw new Error('Unable to load delivery addresses.')
+        if (!Array.isArray(list)) throw new Error(t('commerce11.checkout.addressError'))
         setSavedAddresses(list)
         setAddressOwner(accountKey)
         const defaultAddress = list.find((address) => address.is_default) || list[0]
@@ -123,7 +127,7 @@ export default function CheckoutPage() {
           setForm((previous) => ({ ...previous, ...deliveryFields(defaultAddress) }))
         }
       })
-      .catch((error) => { if (active) setAddressError(error.message || 'Unable to load delivery addresses.') })
+      .catch((error) => { if (active) setAddressError(error) })
       .finally(() => { if (active) setLoadingAddresses(false) })
     return () => { active = false }
   }, [isAuthenticated, accountKey, addressRetry])
@@ -157,11 +161,11 @@ export default function CheckoutPage() {
     setQuoteState({ status: 'checking', key: quoteKey, data: null, error: '' })
     checkoutApi.getQuote(payloadItems, form.upazila)
       .then((data) => {
-        const checked = checkedQuote(data, payloadItems)
+        const checked = checkedQuote(data, payloadItems, t)
         if (active) setQuoteState({ status: 'ready', key: quoteKey, data: checked, error: '' })
       })
       .catch((error) => {
-        if (active) setQuoteState({ status: 'error', key: quoteKey, data: null, error: error.message || 'Unable to check current prices. Please retry.' })
+        if (active) setQuoteState({ status: 'error', key: quoteKey, data: null, error })
       })
     return () => { active = false }
   }, [quoteKey, quoteRetry, isAuthenticated, payloadItems, form.upazila, hasDeliveryAddress, confirmedOrder, items.length, checkoutIssue])
@@ -199,7 +203,7 @@ export default function CheckoutPage() {
       const order = await checkoutApi.getCheckoutAttempt(previousAttempt.key)
       if (!mountedRef.current || currentCheckoutRef.current.account !== owner) return
       if (order) {
-        if (!order.order_number || !validMoney(order.total_amount)) throw new Error('The previous order could not be read. Check your orders before retrying.')
+        if (!order.order_number || !validMoney(order.total_amount)) throw new Error(t('commerce11.checkout.previousUnread'))
         const matchesCart = await checkoutItemsSignature(recoveryPayload.items) === previousAttempt.itemsSignature
         if (!mountedRef.current || currentCheckoutRef.current.account !== owner) return
         setConfirmedOrder(order)
@@ -207,11 +211,11 @@ export default function CheckoutPage() {
         clearCheckoutIntent(owner, previousAttempt.key)
       } else {
         markCheckoutNotFound(owner, previousAttempt)
-        setErrorMessage('No accepted order was found for the previous checkout. Review the current details before confirming again.')
+        setErrorMessage('commerce11.checkout.previousMissing')
       }
       setPreviousAttempt(null)
     } catch (error) {
-      if (mountedRef.current && currentCheckoutRef.current.account === owner) setErrorMessage(error.message || 'Unable to check the previous checkout. Please retry.')
+      if (mountedRef.current && currentCheckoutRef.current.account === owner) setErrorMessage(error)
     } finally {
       submittingRef.current = false
       if (mountedRef.current) setIsRecovering(false)
@@ -226,7 +230,7 @@ export default function CheckoutPage() {
       return
     }
     if (checkoutIssue || !hasDeliveryAddress || !quote || !['cod', 'bkash'].includes(form.paymentMethod)) {
-      setErrorMessage('Select a complete delivery address and wait for current pricing before placing your order.')
+      setErrorMessage('commerce11.checkout.selectAddress')
       return
     }
     submittingRef.current = true
@@ -243,7 +247,7 @@ export default function CheckoutPage() {
         const accepted = await checkoutApi.getCheckoutAttempt(intent.key)
         if (!isCurrentSubmission()) return
         if (accepted) {
-          if (!accepted.order_number || !validMoney(accepted.total_amount)) throw new Error('The previous order confirmation could not be read. Check your orders before retrying.')
+          if (!accepted.order_number || !validMoney(accepted.total_amount)) throw new Error(t('commerce11.checkout.previousConfirmationUnread'))
           setConfirmedOrder(accepted)
           clearCart()
           clearCheckoutIntent(accountKey, intent.key)
@@ -254,12 +258,12 @@ export default function CheckoutPage() {
       // A quote does not lock pricing or stock. Recheck before submitting and
       // require another confirmation if the reviewed prices have changed.
       setQuoteState({ status: 'checking', key: submittedKey, data: null, error: '' })
-      const freshQuote = checkedQuote(await checkoutApi.getQuote(payloadItems, form.upazila), payloadItems)
+      const freshQuote = checkedQuote(await checkoutApi.getQuote(payloadItems, form.upazila), payloadItems, t)
       if (!isCurrentSubmission()) return
       setQuoteState({ status: 'ready', key: submittedKey, data: freshQuote, error: '' })
       if (!samePricing(quote, freshQuote)) {
         setPriceReviewKey(submittedKey)
-        setErrorMessage('The price or Drop conditions changed during the final check. Review the updated summary, then confirm again.')
+        setErrorMessage('commerce11.checkout.changedFinal')
         return
       }
       checkingPrices = false
@@ -267,7 +271,7 @@ export default function CheckoutPage() {
       const order = await checkoutApi.placeOrder({ ...payload, idempotency_key: intent.key })
       if (!isCurrentSubmission()) return
       if (!order?.order_number || !validMoney(order.total_amount)) {
-        throw new Error('We could not read the order confirmation. Your cart is still here. Check your orders before trying again.')
+        throw new Error(t('commerce11.checkout.confirmationUnread'))
       }
       setConfirmedOrder(order)
       clearCart()
@@ -276,9 +280,9 @@ export default function CheckoutPage() {
     } catch (error) {
       if (!isCurrentSubmission()) return
       if (checkingPrices) {
-        setQuoteState({ status: 'error', key: submittedKey, data: null, error: error.message || 'Unable to check current prices. Please retry.' })
+        setQuoteState({ status: 'error', key: submittedKey, data: null, error })
       } else {
-        setErrorMessage(error.message || 'We could not confirm the order. Your cart is still here. Check your orders before trying again.')
+        setErrorMessage(error)
         setQuoteState({ status: 'idle', key: submittedKey, data: null, error: '' })
         setQuoteRetry((previous) => previous + 1)
       }
@@ -299,80 +303,80 @@ export default function CheckoutPage() {
         <Card className="min-w-0 space-y-6 p-5 text-center shadow-xl sm:p-9">
           <div className={`mx-auto flex size-16 items-center justify-center rounded-2xl border ${orderCancelled ? 'border-danger/30 bg-danger-soft text-danger' : 'border-success/30 bg-success-soft text-success'}`}>{orderCancelled ? <AlertCircle size={32} /> : <Check size={32} />}</div>
           <div className="min-w-0 space-y-2">
-            <Badge variant={orderCancelled || paymentRefunded ? 'danger' : awaitingTarget ? 'brand' : 'unlocked'}>{paymentRefunded ? 'Refund recorded' : orderCancelled ? 'Order cancelled' : awaitingTarget ? 'Conditional order placed' : confirmedDrop ? 'Drop target reached' : 'Order placed'}</Badge>
-            <h1 className="text-2xl font-bold tracking-tight text-ink">{paymentRefunded ? 'A full refund is recorded' : orderCancelled ? 'This order was cancelled' : awaitingTarget ? 'Waiting for the buyer target' : confirmedDrop ? 'Your Drop order is confirmed' : 'Thank you for your order'}</h1>
-            <p className="break-words text-xs font-semibold text-brand [overflow-wrap:anywhere]">Order reference: {confirmedOrder.order_number}</p>
+            <Badge variant={orderCancelled || paymentRefunded ? 'danger' : awaitingTarget ? 'brand' : 'unlocked'}>{paymentRefunded ? t('commerce11.refundRecorded') : orderCancelled ? t('commerce11.orderCancelled') : awaitingTarget ? t('commerce11.conditionalPlaced') : confirmedDrop ? t('commerce11.dropReached') : t('commerce11.orderPlaced')}</Badge>
+            <h1 className="text-2xl font-bold tracking-tight text-ink">{paymentRefunded ? t('commerce11.checkout.refundedHeading') : orderCancelled ? t('commerce11.checkout.cancelledHeading') : awaitingTarget ? t('commerce11.checkout.awaitingHeading') : confirmedDrop ? t('commerce11.checkout.confirmedDropHeading') : t('commerce11.checkout.thankYou')}</h1>
+            <p className="break-words text-xs font-semibold text-brand [overflow-wrap:anywhere]">{t('commerce11.checkout.orderReference', { reference: confirmedOrder.order_number })}</p>
           </div>
           <dl className="min-w-0 space-y-3 rounded-xl border border-line bg-elevated p-4 text-left text-xs">
-            <div className="grid min-w-0 gap-1 sm:grid-cols-[100px_minmax(0,1fr)]"><dt className="text-muted">Delivery to</dt><dd className="min-w-0 break-words font-semibold text-ink [overflow-wrap:anywhere]">{confirmedOrder.shipping_name} ({confirmedOrder.shipping_phone})</dd></div>
-            <div className="grid min-w-0 gap-1 sm:grid-cols-[100px_minmax(0,1fr)]"><dt className="text-muted">Address</dt><dd className="min-w-0 break-words text-soft [overflow-wrap:anywhere]">{confirmedOrder.shipping_address}, {confirmedOrder.shipping_upazila}, {confirmedOrder.shipping_district}</dd></div>
-            <div className="grid gap-1 sm:grid-cols-[100px_minmax(0,1fr)]"><dt className="text-muted">Payment method</dt><dd className="font-semibold text-ink">{confirmedOrder.payment_method === 'cod' ? 'Cash on delivery' : 'bKash (manual)'}</dd></div>
-            <div className="grid gap-1 sm:grid-cols-[100px_minmax(0,1fr)]"><dt className="text-muted">Payment status</dt><dd className="font-semibold text-ink">{paymentRefunded ? 'Refund recorded' : paymentReceived ? 'Paid' : orderCancelled ? 'Unpaid' : 'Payment pending'}</dd></div>
-            <div className="flex flex-wrap justify-between gap-2 border-t border-line pt-3 font-semibold"><dt className="text-soft">Order total</dt><dd className="break-words text-sm text-brand [overflow-wrap:anywhere]">{formatCurrency(confirmedOrder.total_amount)}</dd></div>
+            <div className="grid min-w-0 gap-1 sm:grid-cols-[100px_minmax(0,1fr)]"><dt className="text-muted">{t('commerce11.deliveryTo')}</dt><dd className="min-w-0 break-words font-semibold text-ink [overflow-wrap:anywhere]">{confirmedOrder.shipping_name} ({confirmedOrder.shipping_phone})</dd></div>
+            <div className="grid min-w-0 gap-1 sm:grid-cols-[100px_minmax(0,1fr)]"><dt className="text-muted">{t('commerce11.address')}</dt><dd className="min-w-0 break-words text-soft [overflow-wrap:anywhere]">{confirmedOrder.shipping_address}, {confirmedOrder.shipping_upazila}, {confirmedOrder.shipping_district}</dd></div>
+            <div className="grid gap-1 sm:grid-cols-[100px_minmax(0,1fr)]"><dt className="text-muted">{t('commerce11.paymentMethod')}</dt><dd className="font-semibold text-ink">{confirmedOrder.payment_method === 'cod' ? t('commerce11.cod') : t('commerce11.bkashManual')}</dd></div>
+            <div className="grid gap-1 sm:grid-cols-[100px_minmax(0,1fr)]"><dt className="text-muted">{t('commerce11.paymentStatus')}</dt><dd className="font-semibold text-ink">{paymentRefunded ? t('commerce11.refundRecorded') : paymentReceived ? t('commerce11.paid') : orderCancelled ? t('commerce11.unpaid') : t('commerce11.paymentPending')}</dd></div>
+            <div className="flex flex-wrap justify-between gap-2 border-t border-line pt-3 font-semibold"><dt className="text-soft">{t('commerce11.orderTotal')}</dt><dd className="break-words text-sm text-brand [overflow-wrap:anywhere]">{formatMoney(confirmedOrder.total_amount)}</dd></div>
           </dl>
           <p className="text-xs leading-relaxed text-muted">
-            {orderCancelled ? 'This reservation is no longer active. ' : awaitingTarget ? 'Your order counts toward this Drop’s buyer target. Fulfillment starts only after the target is reached. If the Drop expires or is cancelled first, this reservation is cancelled and stock is released. Any payment needs separate refund review. ' : confirmedDrop ? 'The buyer target was reached. Your order can proceed to fulfillment at its accepted price. This Drop is closed to new orders. ' : 'Your order has been recorded. '}
-            {paymentRefunded ? 'A full refund is recorded for this order.' : orderCancelled ? paymentReceived ? 'Payment is still recorded as paid. Contact support for separate refund review.' : 'No payment is due for this cancelled order.' : paymentReceived ? 'Payment is marked as received.' : confirmedOrder.payment_method === 'cod' ? 'Payment is due on delivery.' : 'No bKash payment was collected here. Confirm payment instructions with the seller before sending money.'}
+            {orderCancelled ? t('commerce11.checkout.cancelledReservation') : awaitingTarget ? t('commerce11.checkout.awaitingTerms') : confirmedDrop ? t('commerce11.checkout.successTerms') : t('commerce11.checkout.recorded')}
+            {paymentRefunded ? t('commerce11.checkout.fullRefund') : orderCancelled ? paymentReceived ? t('commerce11.checkout.paidCancelled') : t('commerce11.checkout.noPaymentDue') : paymentReceived ? t('commerce11.checkout.paymentReceived') : confirmedOrder.payment_method === 'cod' ? t('commerce11.checkout.payDelivery') : t('commerce11.checkout.noBkashCollected')}
           </p>
-          <Link to={`/orders/${confirmedOrder.id}`} className="inline-flex min-h-11 items-center font-semibold text-brand">View order and status</Link>
-          <Button className="w-full font-semibold" onClick={() => navigate('/explore')}><span>Continue exploring</span><ArrowRight size={17} className="shrink-0" /></Button>
+          <Link to={`/orders/${confirmedOrder.id}`} className="inline-flex min-h-11 items-center font-semibold text-brand">{t('commerce11.checkout.viewOrder')}</Link>
+          <Button className="w-full font-semibold" onClick={() => navigate('/explore')}><span>{t('commerce11.continueExploring')}</span><ArrowRight size={17} className="shrink-0" /></Button>
         </Card>
       </div>
     )
   }
-  if (isAuthLoading) return <div role="status" className="py-12 text-center text-muted">Loading your account…</div>
+  if (isAuthLoading) return <div role="status" className="py-12 text-center text-muted">{t('commerce11.loadingAccount')}</div>
   if (!items.length) {
     return (
       <Card className="mx-auto min-w-0 max-w-lg space-y-4 px-5 py-16 text-center">
-        <ShoppingBag size={40} className="mx-auto text-brand" /><h1 className="text-2xl font-bold text-ink">Your cart is empty</h1>
-        <p className="text-xs text-muted">Add a product before checking out.</p>
-        <Link to="/explore" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand px-4 text-sm font-semibold text-on-brand">Explore products <ArrowRight size={16} /></Link>
+        <ShoppingBag size={40} className="mx-auto text-brand" /><h1 className="text-2xl font-bold text-ink">{t('commerce11.cartEmpty')}</h1>
+        <p className="text-xs text-muted">{t('commerce11.checkout.addFirst')}</p>
+        <Link to="/explore" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand px-4 text-sm font-semibold text-on-brand">{t('commerce11.explore')}<ArrowRight size={16} /></Link>
       </Card>
     )
   }
   if (!isAuthenticated) {
     return (
       <Card className="mx-auto min-w-0 max-w-md space-y-4 p-7 text-center">
-        <ShoppingBag size={32} className="mx-auto text-brand" /><h1 className="text-xl font-semibold text-ink">Sign in to continue checkout</h1>
-        <p className="text-sm leading-relaxed text-muted">Your cart is saved on this device. Sign in to add your delivery address and review your order.</p>
-        <Link to="/auth" state={{ from: location }} className="inline-flex min-h-12 items-center justify-center rounded-xl bg-brand px-5 text-sm font-semibold text-on-brand">Continue to sign in</Link>
-        <Link to="/cart" className="block py-2 text-sm font-medium text-soft hover:text-ink">Back to cart</Link>
+        <ShoppingBag size={32} className="mx-auto text-brand" /><h1 className="text-xl font-semibold text-ink">{t('commerce11.checkout.signIn')}</h1>
+        <p className="text-sm leading-relaxed text-muted">{t('commerce11.checkout.signInDescription')}</p>
+        <Link to="/auth" state={{ from: location }} className="inline-flex min-h-12 items-center justify-center rounded-xl bg-brand px-5 text-sm font-semibold text-on-brand">{t('commerce11.continueSignIn')}</Link>
+        <Link to="/cart" className="block py-2 text-sm font-medium text-soft hover:text-ink">{t('commerce11.backCart')}</Link>
       </Card>
     )
   }
 
   const priceChanged = quote && (priceReviewKey === quoteKey || quote.items.some((line, index) => Math.round(line.unit_price * 100) !== Math.round(Number(items[index].price) * 100)))
   const cannotConfirm = Boolean(checkoutIssue) || isSubmitting || isRecovering || !hasDeliveryAddress || !quote || !['cod', 'bkash'].includes(form.paymentMethod)
-  const readinessMessage = isSubmitting ? 'Checking pricing and sending your order…'
+  const readinessMessage = isSubmitting ? t('commerce11.checkout.sending')
     : checkoutIssue ? checkoutIssue
-    : addressError ? 'Retry loading your delivery addresses to continue.'
-    : loadingAddresses || addressOwner !== accountKey ? 'Wait for your delivery addresses to load.'
-    : !hasDeliveryAddress ? 'Add or select a complete delivery address to continue.'
-    : quoteError ? 'Retry pricing to confirm your order total.'
-    : !quote ? 'Wait for current pricing before placing your order.'
-    : 'Review your address, payment method and total before confirming.'
+    : addressError ? t('commerce11.checkout.retryAddresses')
+    : loadingAddresses || addressOwner !== accountKey ? t('commerce11.checkout.waitAddresses')
+    : !hasDeliveryAddress ? t('commerce11.checkout.addComplete')
+    : quoteError ? t('commerce11.checkout.retryTotal')
+    : !quote ? t('commerce11.checkout.waitPrice')
+    : t('commerce11.checkout.reviewReady')
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-5xl space-y-6 [overflow-wrap:anywhere]">
-      <Link to="/cart" className="inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-muted hover:text-ink"><ArrowLeft size={16} className="shrink-0" />Back to cart</Link>
-      <div className="min-w-0"><h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">Checkout & Delivery</h1><p className="mt-1 text-xs leading-relaxed text-muted">Review your products, delivery address and payment preference.</p></div>
+      <Link to="/cart" className="inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-muted hover:text-ink"><ArrowLeft size={16} className="shrink-0" />{t('commerce11.backCart')}</Link>
+      <div className="min-w-0"><h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">{t('commerce11.checkout.heading')}</h1><p className="mt-1 text-xs leading-relaxed text-muted">{t('commerce11.checkout.description')}</p></div>
       {errorMessage && <div role="alert" className="flex min-w-0 items-start gap-2.5 rounded-xl border border-danger/30 bg-danger-soft p-4 text-xs text-danger"><AlertCircle size={16} className="shrink-0" /><span className="min-w-0">{errorMessage}</span></div>}
-      {checkoutIssue && <Card className="space-y-3 p-4 text-sm text-warning"><p role="alert">{checkoutIssue}</p><Link to="/cart" className="inline-flex min-h-11 items-center font-semibold text-brand">Review cart items</Link></Card>}
-      {previousAttempt && <Card className="space-y-3 p-4 text-xs text-soft"><p>A previous checkout may already have been accepted. Check it before sending another order.</p><Button type="button" variant="outline" disabled={isSubmitting || isRecovering} isLoading={isRecovering} onClick={handleRecoverOrder}>Check previous checkout</Button></Card>}
+      {checkoutIssue && <Card className="space-y-3 p-4 text-sm text-warning"><p role="alert">{checkoutIssue}</p><Link to="/cart" className="inline-flex min-h-11 items-center font-semibold text-brand">{t('commerce11.reviewCart')}</Link></Card>}
+      {previousAttempt && <Card className="space-y-3 p-4 text-xs text-soft"><p>{t('commerce11.checkout.previousWarning')}</p><Button type="button" variant="outline" disabled={isSubmitting || isRecovering} isLoading={isRecovering} onClick={handleRecoverOrder}>{t('commerce11.checkout.checkPrevious')}</Button></Card>}
 
-      <form onSubmit={handleSubmit} className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <form onSubmit={handleSubmit} noValidate className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <fieldset disabled={isSubmitting} className="m-0 w-full min-w-0 space-y-5 border-0 p-0">
-          <legend className="sr-only">Delivery and payment details</legend>
+          <legend className="sr-only">{t('commerce11.checkout.detailsLegend')}</legend>
           <Card className="min-w-0 space-y-4 p-4 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
-              <h2 className="flex min-w-0 items-center gap-2 text-sm font-semibold text-ink"><MapPin size={18} className="shrink-0 text-brand" />Delivery address</h2>
-              <button type="button" disabled={!addressesReady} onClick={() => setAddressModalOpen(true)} className="flex min-h-11 items-center gap-1.5 text-xs font-semibold text-brand disabled:cursor-not-allowed disabled:opacity-50"><PlusCircle size={15} className="shrink-0" /><span>Add address</span></button>
+              <h2 className="flex min-w-0 items-center gap-2 text-sm font-semibold text-ink"><MapPin size={18} className="shrink-0 text-brand" />{t('commerce11.deliveryAddress')}</h2>
+              <button type="button" disabled={!addressesReady} onClick={() => setAddressModalOpen(true)} className="flex min-h-11 items-center gap-1.5 text-xs font-semibold text-brand disabled:cursor-not-allowed disabled:opacity-50"><PlusCircle size={15} className="shrink-0" /><span>{t('commerce11.addAddress')}</span></button>
             </div>
             {addressError ? (
-              <div role="alert" className="space-y-2 rounded-xl border border-danger/30 bg-danger-soft p-3 text-xs text-danger"><p>{addressError}</p><Button type="button" variant="outline" size="sm" onClick={() => setAddressRetry((previous) => previous + 1)}>Retry addresses</Button></div>
-            ) : !addressesReady ? <p role="status" className="py-4 text-xs text-muted">Loading delivery addresses…</p> : savedAddresses.length > 0 ? (
+              <div role="alert" className="space-y-2 rounded-xl border border-danger/30 bg-danger-soft p-3 text-xs text-danger"><p>{addressError}</p><Button type="button" variant="outline" size="sm" onClick={() => setAddressRetry((previous) => previous + 1)}>{t('commerce11.retryAddresses')}</Button></div>
+            ) : !addressesReady ? <p role="status" className="py-4 text-xs text-muted">{t('commerce11.loadingAddresses')}</p> : savedAddresses.length > 0 ? (
               <div className="min-w-0 space-y-3">
-                <p id="delivery-address-label" className="text-xs text-muted">Select a delivery address:</p>
+                <p id="delivery-address-label" className="text-xs text-muted">{t('commerce11.selectAddress')}</p>
                 <div role="radiogroup" aria-labelledby="delivery-address-label" className="grid min-w-0 gap-2.5 sm:grid-cols-2">
                   {savedAddresses.map((address) => {
                     const selected = selectedAddressId === address.id
@@ -381,44 +385,44 @@ export default function CheckoutPage() {
                       <label key={address.id} className={`flex min-w-0 cursor-pointer items-start gap-2 rounded-xl border p-3 transition-colors focus-within:ring-2 focus-within:ring-brand ${selected ? 'border-brand bg-brand-soft' : 'border-line bg-elevated hover:border-field-border'}`}>
                         <input type="radio" name="deliveryAddress" value={address.id} checked={selected} onChange={() => handleSelectAddress(address)} className="mt-0.5 size-4 shrink-0 accent-[var(--color-brand)]" />
                         <span className="block min-w-0 flex-1 space-y-1 text-xs">
-                          <span className="flex min-w-0 flex-wrap items-center gap-1.5 font-semibold text-ink"><span>{address.label || 'Home'}</span>{address.is_default && <Badge variant="unlocked">Default</Badge>}</span>
+                          <span className="flex min-w-0 flex-wrap items-center gap-1.5 font-semibold text-ink"><span>{addressLabel(address.label, t)}</span>{address.is_default && <Badge variant="unlocked">{t('commerce11.default')}</Badge>}</span>
                           <span className="block font-semibold text-ink">{fields.name} ({fields.phone})</span><span className="block text-muted">{fields.address}</span><span className="block text-muted">{fields.upazila}, {fields.district}</span>
                         </span>
                       </label>
                     )
                   })}
                 </div>
-                {!hasDeliveryAddress && <p className="text-xs text-warning">This address is incomplete. Add a complete delivery address to continue.</p>}
+                {!hasDeliveryAddress && <p className="text-xs text-warning">{t('commerce11.checkout.incompleteAddress')}</p>}
               </div>
             ) : (
-              <div className="space-y-3 rounded-xl border border-brand/30 bg-brand-soft p-4 text-xs text-soft"><p>You don’t have a saved delivery address yet. Add one to continue.</p><Button type="button" size="sm" onClick={() => setAddressModalOpen(true)} className="max-w-full"><PlusCircle size={15} className="shrink-0" /><span>Add delivery address</span></Button></div>
+              <div className="space-y-3 rounded-xl border border-brand/30 bg-brand-soft p-4 text-xs text-soft"><p>{t('commerce11.checkout.noAddresses')}</p><Button type="button" size="sm" onClick={() => setAddressModalOpen(true)} className="max-w-full"><PlusCircle size={15} className="shrink-0" /><span>{t('commerce11.addDeliveryAddress')}</span></Button></div>
             )}
             <div className="min-w-0 border-t border-line pt-3">
-              <label htmlFor="checkout-notes" className="mb-1 block text-xs font-semibold text-soft">Delivery notes (optional)</label>
-              <textarea id="checkout-notes" name="notes" rows={2} maxLength={500} value={form.notes} onChange={updateField} placeholder="Delivery instructions or preferred contact time" className="w-full min-w-0 rounded-xl border border-field-border bg-elevated px-3 py-2 text-xs text-ink placeholder:text-muted focus:border-brand focus:outline-none" />
+              <label htmlFor="checkout-notes" className="mb-1 block text-xs font-semibold text-soft">{t('commerce11.notes')}</label>
+              <textarea id="checkout-notes" name="notes" rows={2} maxLength={500} value={form.notes} onChange={updateField} placeholder={t('commerce11.notesPlaceholder')} className="w-full min-w-0 rounded-xl border border-field-border bg-elevated px-3 py-2 text-xs text-ink placeholder:text-muted focus:border-brand focus:outline-none" />
             </div>
           </Card>
           <Card className="min-w-0 space-y-4 p-4 sm:p-6">
-            <h2 id="payment-method-label" className="flex items-center gap-2 text-sm font-semibold text-ink"><CreditCard size={18} className="shrink-0 text-brand" />Payment method</h2>
+            <h2 id="payment-method-label" className="flex items-center gap-2 text-sm font-semibold text-ink"><CreditCard size={18} className="shrink-0 text-brand" />{t('commerce11.paymentMethod')}</h2>
             <div role="radiogroup" aria-labelledby="payment-method-label" className="grid min-w-0 gap-3 sm:grid-cols-2">
-              {[{ value: 'cod', label: 'Cash on delivery', description: 'Pay in cash when your order is delivered.' }, { value: 'bkash', label: 'bKash (manual)', description: 'Payment is arranged separately with the seller.' }].map((method) => (
+              {[{ value: 'cod', label: t('commerce11.cod'), description: t('commerce11.codDescription') }, { value: 'bkash', label: t('commerce11.bkashManual'), description: t('commerce11.bkashDescription') }].map((method) => (
                 <label key={method.value} className={`flex min-w-0 cursor-pointer items-start gap-3 rounded-xl border p-3.5 focus-within:ring-2 focus-within:ring-brand ${form.paymentMethod === method.value ? 'border-brand bg-brand-soft' : 'border-line bg-elevated hover:border-field-border'}`}>
                   <input type="radio" name="paymentMethod" value={method.value} checked={form.paymentMethod === method.value} onChange={updateField} className="mt-0.5 size-4 shrink-0 accent-[var(--color-brand)]" />
                   <span className="block min-w-0"><span className="block text-xs font-semibold text-ink">{method.label}</span><span className="mt-1 block text-[11px] leading-relaxed text-muted">{method.description}</span></span>
                 </label>
               ))}
             </div>
-            {form.paymentMethod === 'bkash' && <p className="text-xs leading-relaxed text-muted">This checkout records your payment preference. It does not collect a bKash payment. Your order will start with payment pending.</p>}
+            {form.paymentMethod === 'bkash' && <p className="text-xs leading-relaxed text-muted">{t('commerce11.checkout.bkashNotice')}</p>}
           </Card>
         </fieldset>
 
         <aside className="min-w-0 space-y-4 lg:sticky lg:top-24">
           <Card className="min-w-0 space-y-4 p-4 shadow-xl sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3"><h2 className="text-sm font-semibold text-ink">Order summary</h2><span className="text-xs text-muted">{itemCount} {itemCount === 1 ? 'item' : 'items'}</span></div>
-            {isCheckingQuote && <p role="status" className="text-xs text-muted">Checking total…</p>}
-            {!hasDeliveryAddress && <p className="text-xs text-muted">Select a complete delivery address to check pricing.</p>}
-            {quoteError && <div role="alert" className="space-y-2 rounded-xl border border-danger/30 bg-danger-soft p-3 text-xs text-danger"><p>{quoteError}</p><Button type="button" variant="outline" size="sm" disabled={isSubmitting} onClick={() => setQuoteRetry((previous) => previous + 1)}>Retry pricing</Button></div>}
-            {priceChanged && <p role="status" className="rounded-xl border border-brand/30 bg-brand-soft p-3 text-xs leading-relaxed text-soft">The price or Drop conditions changed. Review the current summary before confirming.</p>}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3"><h2 className="text-sm font-semibold text-ink">{t('commerce11.summary')}</h2><span className="text-xs text-muted">{t('commerce11.checkout.itemCount', { count: itemCount })}</span></div>
+            {isCheckingQuote && <p role="status" className="text-xs text-muted">{t('commerce11.checkingTotal')}</p>}
+            {!hasDeliveryAddress && <p className="text-xs text-muted">{t('commerce11.checkout.priceNeedsAddress')}</p>}
+            {quoteError && <div role="alert" className="space-y-2 rounded-xl border border-danger/30 bg-danger-soft p-3 text-xs text-danger"><p>{quoteError}</p><Button type="button" variant="outline" size="sm" disabled={isSubmitting} onClick={() => setQuoteRetry((previous) => previous + 1)}>{t('commerce11.retryPricing')}</Button></div>}
+            {priceChanged && <p role="status" className="rounded-xl border border-brand/30 bg-brand-soft p-3 text-xs leading-relaxed text-soft">{t('commerce11.checkout.changedNotice')}</p>}
             <div className="max-h-80 min-w-0 space-y-4 overflow-y-auto">
               {items.map((item, index) => {
                 const line = quote?.items[index]
@@ -427,30 +431,30 @@ export default function CheckoutPage() {
                     {item.image && <img src={item.image} alt="" className="size-12 shrink-0 rounded-lg border border-line bg-elevated object-cover" />}
                     <div className="min-w-0 flex-1 space-y-1">
                       <p className="break-words font-semibold text-ink">{item.title}</p>
-                      <p className="text-[11px] text-muted">Qty {item.quantity}{line ? ` · ${formatCurrency(line.unit_price)} each` : ' · Price pending'}</p>
-                      {item.purchase_mode === 'group_buy' && <Badge variant="brand" className="max-w-full text-[10px]">Conditional Price Drop</Badge>}
-                      {line?.referral_status === 'verified' && <p className="text-[11px] leading-relaxed text-success">Recommendation from {line.referral?.recommender?.name || item.recommender_name || 'your community'} verified for this item.</p>}
-                      {line?.referral_status === 'ineligible' && <p className="text-[11px] leading-relaxed text-muted">This recommendation is no longer eligible for credit.</p>}
-                      {line?.referral_status === 'overridden' && <p className="text-[11px] leading-relaxed text-muted">Campaign or store terms apply to this item.</p>}
-                      <p className="break-words font-semibold text-ink">{line ? formatCurrency(line.line_total) : '—'}</p>
+                      <p className="text-[11px] text-muted">{t('commerce11.checkout.quantity', { count: item.quantity })}{line ? t('commerce11.checkout.unitPrice', { price: formatMoney(line.unit_price) }) : t('commerce11.checkout.pricePending')}</p>
+                      {item.purchase_mode === 'group_buy' && <Badge variant="brand" className="max-w-full text-[10px]">{t('commerce11.conditionalDrop')}</Badge>}
+                      {line?.referral_status === 'verified' && <p className="text-[11px] leading-relaxed text-success">{t('commerce11.checkout.referralVerified', { name: line.referral?.recommender?.name || item.recommender_name || t('commerce11.community') })}</p>}
+                      {line?.referral_status === 'ineligible' && <p className="text-[11px] leading-relaxed text-muted">{t('commerce11.checkout.ineligible')}</p>}
+                      {line?.referral_status === 'overridden' && <p className="text-[11px] leading-relaxed text-muted">{t('commerce11.checkout.overridden')}</p>}
+                      <p className="break-words font-semibold text-ink">{line ? formatMoney(line.line_total) : '—'}</p>
                     </div>
                   </div>
                 )
               })}
             </div>
             {quotedCampaign && <div className="space-y-2 rounded-xl border border-brand/30 bg-brand-soft p-3 text-xs leading-relaxed text-soft">
-              <p className="font-semibold">Conditional order · {quotedCampaign.title}</p>
-              <p>Accepted orders from {quotedCampaign.target_participants} different customers unlock this Drop. Unpaid cash-on-delivery orders count; interest alone does not.</p>
-              {quotedCampaign.end_at && <p>Deadline: {new Date(quotedCampaign.end_at).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', dateStyle: 'medium', timeStyle: 'short' })} (Bangladesh time).</p>}
-              <p>The accepted price stays fixed. If the target is not reached before expiry or the Drop is cancelled first, your reservation is cancelled and stock is released. Any payment needs separate refund review.</p>
+              <p className="font-semibold">{t('commerce11.checkout.conditionalTitle', { title: quotedCampaign.title })}</p>
+              <p>{t('commerce11.checkout.targetTerms', { count: Number(quotedCampaign.target_participants) })}</p>
+              {quotedCampaign.end_at && <p>{t('commerce11.checkout.deadline', { date: formatDate(quotedCampaign.end_at, { hour: 'numeric', minute: '2-digit' }) })}</p>}
+              <p>{t('commerce11.checkout.fixedPrice')}</p>
             </div>}
             <dl className="space-y-2 border-t border-line pt-3 text-xs" aria-live="polite" aria-busy={isCheckingQuote}>
-              <div className="flex flex-wrap justify-between gap-2"><dt className="text-muted">Subtotal</dt><dd className="font-medium text-ink">{quote ? formatCurrency(quote.subtotal) : 'Pending'}</dd></div>
-              <div className="flex flex-wrap justify-between gap-2"><dt className="text-muted">Shipping</dt><dd className="font-medium text-ink">{quote ? quote.shipping_fee === 0 ? 'Free' : formatCurrency(quote.shipping_fee) : 'Pending'}</dd></div>
-              {quote?.discount_amount > 0 && <div className="flex flex-wrap justify-between gap-2"><dt className="text-muted">Discount</dt><dd className="font-medium text-ink">−{formatCurrency(quote.discount_amount)}</dd></div>}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 font-semibold"><dt className="text-sm text-ink">Order total</dt><dd className="text-base text-brand">{quote ? formatCurrency(quote.total_amount) : 'Pending'}</dd></div>
+              <div className="flex flex-wrap justify-between gap-2"><dt className="text-muted">{t('commerce11.subtotal')}</dt><dd className="font-medium text-ink">{quote ? formatMoney(quote.subtotal) : t('commerce11.pending')}</dd></div>
+              <div className="flex flex-wrap justify-between gap-2"><dt className="text-muted">{t('commerce11.shipping')}</dt><dd className="font-medium text-ink">{quote ? quote.shipping_fee === 0 ? t('commerce11.free') : formatMoney(quote.shipping_fee) : t('commerce11.pending')}</dd></div>
+              {quote?.discount_amount > 0 && <div className="flex flex-wrap justify-between gap-2"><dt className="text-muted">{t('commerce11.discount')}</dt><dd className="font-medium text-ink">−{formatMoney(quote.discount_amount)}</dd></div>}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 font-semibold"><dt className="text-sm text-ink">{t('commerce11.orderTotal')}</dt><dd className="text-base text-brand">{quote ? formatMoney(quote.total_amount) : t('commerce11.pending')}</dd></div>
             </dl>
-            <Button type="submit" className="w-full min-w-0 gap-2 px-3 text-sm font-semibold" size="lg" isLoading={isSubmitting} disabled={cannotConfirm} aria-describedby="checkout-readiness"><span className="min-w-0">{isSubmitting ? 'Placing order…' : quotedCampaign ? 'Confirm conditional order' : 'Confirm & place order'}</span>{!isSubmitting && <ArrowRight size={17} className="shrink-0" />}</Button>
+            <Button type="submit" className="w-full min-w-0 gap-2 px-3 text-sm font-semibold" size="lg" isLoading={isSubmitting} disabled={cannotConfirm} aria-describedby="checkout-readiness"><span className="min-w-0">{isSubmitting ? t('commerce11.placing') : quotedCampaign ? t('commerce11.confirmConditional') : t('commerce11.confirmOrder')}</span>{!isSubmitting && <ArrowRight size={17} className="shrink-0" />}</Button>
             <p id="checkout-readiness" className="text-center text-[11px] leading-relaxed text-muted">{readinessMessage}</p>
           </Card>
         </aside>

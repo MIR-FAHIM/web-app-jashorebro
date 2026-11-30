@@ -16,8 +16,11 @@ import { useAuth } from '@/features/auth/model/authContext'
 import { catalogApi } from '@/features/catalog/api/catalogApi'
 import { getRecommendationPath } from '@/features/referrals/model/referralAttribution'
 import { UI_FEATURES } from '@/shared/config/features'
+import { useLocale } from '@/shared/i18n/LocaleProvider'
 
 export function FriendsWhoPickedSection({ product, onOpenPicksModal }) {
+  const { t } = useLocale()
+  const [loadError, setLoadError] = useState(false)
   const navigate = useNavigate()
   const location = useLocation()
   const { isAuthenticated } = useAuth()
@@ -34,12 +37,12 @@ export function FriendsWhoPickedSection({ product, onOpenPicksModal }) {
   const handleLoadAll = async () => {
     if (allFriends) return
     setIsLoadingAll(true)
+    setLoadError(false)
     try {
-      const res = await catalogApi.getFriendsWhoPicked(product.id)
+      const res = await catalogApi.getFriendsWhoPicked(product.id, { all: true })
       setAllFriends(Array.isArray(res) ? res : res.friends || res.data || [])
     } catch {
-      // Fallback to initial
-      setAllFriends(initialFriends)
+      setLoadError(true)
     } finally {
       setIsLoadingAll(false)
     }
@@ -56,24 +59,25 @@ export function FriendsWhoPickedSection({ product, onOpenPicksModal }) {
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                Friends Who Picked This
+                {t('products11.friendsPickedHeading')}
               </h3>
               {friendCount > 0 && (
                 <Badge
                   variant="unlocked"
                   className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-[10px] px-1.5 py-0.5"
                 >
-                  {friendCount} {friendCount === 1 ? 'friend' : 'friends'}
+                  {t('products11.friendCount', { count: friendCount })}
                 </Badge>
               )}
             </div>
             <p className="text-[11px] text-slate-400 mt-0.5">
-              Curated by your trusted community circle in Jashore.
+              {t('products11.friendsPickedDescription')}
             </p>
           </div>
         </div>
       </div>
 
+      {loadError && <p role="alert" className="text-sm text-danger">{t('products11.friendsLoadError')}</p>}
       {/* When Confirmed Friends Picked */}
       {friendCount > 0 ? (
         <div className="space-y-3">
@@ -105,7 +109,7 @@ export function FriendsWhoPickedSection({ product, onOpenPicksModal }) {
                         <span className="text-slate-500">@{friend.username}</span>
                         {friend.locality && <span>• {friend.locality}</span>}
                         {friend.mutual_friends_count > 0 && (
-                          <span className="text-emerald-400/90">• {friend.mutual_friends_count} mutual</span>
+                          <span className="text-emerald-400/90">• {t('products11.mutualCount', { count: friend.mutual_friends_count })}</span>
                         )}
                       </div>
                     </div>
@@ -116,7 +120,7 @@ export function FriendsWhoPickedSection({ product, onOpenPicksModal }) {
                     to={`/profile/${friend.username}`}
                     className="shrink-0 flex items-center gap-1 text-xs font-semibold text-emerald-400 hover:text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 px-2.5 py-1.5 rounded-lg transition-colors"
                   >
-                    <span>View Profile</span>
+                    <span>{t('products11.viewProfile')}</span>
                     <ArrowRight size={13} />
                   </Link>
                 </div>
@@ -139,12 +143,12 @@ export function FriendsWhoPickedSection({ product, onOpenPicksModal }) {
                       className="inline-flex items-center gap-1 text-xs font-medium text-indigo-300 hover:text-indigo-200 transition-colors"
                     >
                       <Store size={13} className="text-indigo-400" />
-                      <span>{friend.name.split(' ')[0]}'s Storefront</span>
+                      <span>{t('products11.storefront', { name: friend.name.split(' ')[0] })}</span>
                     </Link>
                   ) : (
                     <span className="text-[11px] text-slate-500 flex items-center gap-1">
                       <Sparkles size={11} className="text-slate-400" />
-                      <span>Curated Pick</span>
+                      <span>{t('products11.curatedPick')}</span>
                     </span>
                   )}
 
@@ -153,7 +157,7 @@ export function FriendsWhoPickedSection({ product, onOpenPicksModal }) {
                       to={getRecommendationPath(product, friend.recommendation_code)}
                       className="min-h-11 text-[11px] font-semibold transition-colors flex items-center gap-1 text-slate-400 hover:text-emerald-400"
                     >
-                      <span>View {friend.name.split(' ')[0]}'s pick</span>
+                      <span>{t('products11.viewFriendPick', { name: friend.name.split(' ')[0] })}</span>
                       <span aria-hidden="true">&rarr;</span>
                     </Link>
                   )}
@@ -172,7 +176,7 @@ export function FriendsWhoPickedSection({ product, onOpenPicksModal }) {
               onClick={handleLoadAll}
               className="w-full text-xs font-semibold border-slate-800 bg-slate-950 hover:bg-slate-800"
             >
-              {isLoadingAll ? 'Loading Friends...' : `View All ${friendCount} Friends`}
+              {isLoadingAll ? t('products11.loadingFriends') : t('products11.viewAllFriends', { count: friendCount })}
             </Button>
           )}
         </div>
@@ -180,7 +184,7 @@ export function FriendsWhoPickedSection({ product, onOpenPicksModal }) {
         /* Authenticated but no friends have picked this yet */
         <div className="rounded-xl border border-dashed border-slate-800 bg-slate-950/60 p-4 text-center space-y-2.5">
           <p className="text-xs text-slate-400">
-            None of your friends have picked this item yet.
+            {t('products11.noFriendPicks')}
           </p>
           {product.is_recommendation_enabled !== false && onOpenPicksModal && (
             <Button
@@ -191,7 +195,7 @@ export function FriendsWhoPickedSection({ product, onOpenPicksModal }) {
               className="text-xs font-semibold gap-1.5 border-slate-700 bg-slate-800/80 hover:bg-slate-700 mx-auto"
             >
               <BookmarkPlus size={14} className="text-emerald-400" />
-              <span>Be the First to Pick</span>
+              <span>{t('products11.firstPick')}</span>
             </Button>
           )}
         </div>
@@ -199,7 +203,7 @@ export function FriendsWhoPickedSection({ product, onOpenPicksModal }) {
         /* Guest view */
         <div className="rounded-xl border border-dashed border-slate-800 bg-slate-950/60 p-4 text-center space-y-2.5">
           <p className="text-xs text-slate-400">
-            Sign in to discover which of your friends have picked or recommended this product.
+            {t('products11.signInFriendPicks')}
           </p>
           <Button
             type="button"
@@ -212,7 +216,7 @@ export function FriendsWhoPickedSection({ product, onOpenPicksModal }) {
             }
             className="text-xs font-semibold border-slate-700 bg-slate-800 hover:bg-slate-700 mx-auto"
           >
-            Sign in with JashoreBro
+            {t('products11.signIn')}
           </Button>
         </div>
       )}

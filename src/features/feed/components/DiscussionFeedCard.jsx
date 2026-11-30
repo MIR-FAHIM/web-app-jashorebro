@@ -1,127 +1,23 @@
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { MessageSquare, ArrowUpRight, CheckCircle2, Image as ImageIcon } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ArrowRight, CheckCircle2, MessageSquare } from 'lucide-react'
+import { useLocale } from '@/shared/i18n/LocaleProvider'
+import { getRecommendationPath } from '@/features/referrals/model/referralAttribution'
 import { FeedCardShell } from './FeedCardShell'
-import { Badge } from '@/shared/ui/Badge'
-import { Button } from '@/shared/ui/Button'
-import { ReactionButtonsBar } from '@/features/catalog/components/comments/ReactionButtonsBar'
-import { formatCurrency } from '@/shared/lib/formatCurrency'
-import { resolveImageUrl } from '@/shared/lib/mediaUrl'
+import { FeedCaption, FeedPhoto, FeedProductSummary, isTrue } from './FeedCardParts'
 
-export function DiscussionFeedCard({
-  item,
-  onOpenFeedback,
-}) {
-  const navigate = useNavigate()
-  const [userReaction, setUserReaction] = useState(item.viewer_state?.user_reaction || null)
-  const [reactionsCount, setReactionsCount] = useState(item.social_context?.reactions_count || 0)
-
+export function DiscussionFeedCard({ item, onOpenFeedback }) {
+  const { t } = useLocale()
   const product = item.product
-  const productUrl = product ? `/products/${product.slug || product.id}#comments` : '#'
-
-  const handleReactionChange = ({ userReaction: newReaction, reactionsCount: newCount }) => {
-    setUserReaction(newReaction)
-    if (newCount !== undefined) {
-      setReactionsCount(newCount)
-    }
-  }
-
-  const getIntentVariant = (intent) => {
-    switch (intent) {
-      case 'question': return 'info'
-      case 'experience': return 'unlocked'
-      case 'deal': return 'fire'
-      case 'alternative': return 'brand'
-      default: return 'default'
-    }
-  }
-
-  return (
-    <FeedCardShell item={item} onOpenFeedback={onOpenFeedback}>
-      {/* Intent Tag & Verification */}
-      <div className="mb-2.5 flex items-center gap-2">
-        {item.intent_label && (
-          <Badge variant={getIntentVariant(item.intent_type)} size="sm">
-            {item.intent_label}
-          </Badge>
-        )}
-        {item.is_verified_purchase && (
-          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-success">
-            <CheckCircle2 size={13} /> Verified Buyer
-          </span>
-        )}
-      </div>
-
-      {/* Discussion Excerpt */}
-      <p className="mb-3.5 text-[15px] leading-relaxed text-ink font-normal">
-        {item.content_excerpt || item.caption}
-      </p>
-
-      {/* Attachment Image (if buyer uploaded proof) */}
-      {item.attachment_url && (
-        <div className="mb-4 overflow-hidden rounded-2xl border border-line bg-field-bg max-w-sm">
-          <img
-            src={resolveImageUrl(item.attachment_url)}
-            alt="Buyer attachment"
-            className="max-h-60 w-full object-cover"
-          />
-        </div>
-      )}
-
-      {/* Attached Product Mini Pill */}
-      {product && (
-        <div
-          onClick={() => navigate(productUrl)}
-          className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-line bg-field-bg p-2.5 transition hover:border-brand/30 hover:bg-brand/5 cursor-pointer"
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <img
-              src={resolveImageUrl(product.image)}
-              alt=""
-              className="size-11 shrink-0 rounded-lg object-cover border border-line"
-            />
-            <div className="min-w-0">
-              <h4 className="truncate text-xs font-semibold text-ink">
-                {product.title}
-              </h4>
-              <p className="text-xs font-bold text-brand">
-                {formatCurrency(product.base_price)}
-              </p>
-            </div>
-          </div>
-          <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-brand hover:underline pr-2">
-            View <ArrowUpRight size={13} />
-          </span>
-        </div>
-      )}
-
-      {/* Reaction Bar & Replies CTA */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line/60 pt-3">
-        <ReactionButtonsBar
-          commentId={item.source_id}
-          userReaction={userReaction}
-          reactionCounts={{
-            reactions_count: reactionsCount,
-            helpful_count: item.social_context?.helpful_count || 0,
-          }}
-          onReactionChange={handleReactionChange}
-        />
-
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => navigate(productUrl)}
-          className="gap-1.5 text-xs text-muted hover:text-ink"
-        >
-          <MessageSquare size={14} />
-          <span>
-            {item.social_context?.replies_count > 0
-              ? `${item.social_context.replies_count} answers`
-              : 'Answer question'}
-          </span>
-        </Button>
-      </div>
-    </FeedCardShell>
-  )
+  const path = product && product.is_available !== false && (product.slug || product.id) ? `${getRecommendationPath(product)}#product-community-center` : null
+  const intents = { question: 'question', experience: 'experience', deal: 'deal', alternative: 'alternative' }
+  const intent = intents[item.intent_type]
+  const replies = Math.max(0, Number(item.social_context?.replies_count) || 0)
+  const reactions = Math.max(0, Number(item.social_context?.reactions_count) || 0)
+  return <FeedCardShell item={item} onOpenFeedback={onOpenFeedback}>
+    {(intent || isTrue(item.is_verified_purchase)) && <div className="flex flex-wrap items-center gap-3 text-xs text-muted">{intent && <span className="font-semibold text-soft">{t(`feedCard.intent.${intent}`)}</span>}{isTrue(item.is_verified_purchase) && <span className="inline-flex items-center gap-1"><CheckCircle2 size={14} aria-hidden="true" />{t('feedCard.verifiedBuyer')}</span>}</div>}
+    <FeedCaption text={item.content_excerpt || item.caption} />
+    {item.attachment_url && <FeedPhoto product={{ image: item.attachment_url }} className="max-h-64 w-full max-w-sm" label={t('feedCard.attachmentUnavailable')} />}
+    <FeedProductSummary product={product} commerce={item.commerce} to={path} />
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3"><p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted"><span>{t('feedCard.replies', { count: replies })}</span>{reactions > 0 && <span>{t('feedCard.reactions', { count: reactions })}</span>}</p>{path ? <Link to={path} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-brand px-3 py-2 text-sm font-semibold text-on-brand"><MessageSquare size={15} aria-hidden="true" />{t('feedCard.openDiscussion')}<ArrowRight size={14} aria-hidden="true" /></Link> : <p className="text-sm text-muted">{t('feedCard.productUnavailable')}</p>}</div>
+  </FeedCardShell>
 }

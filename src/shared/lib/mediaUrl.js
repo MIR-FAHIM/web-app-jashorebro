@@ -1,5 +1,10 @@
-const LIVE_BASE_URL = 'https://backend.jashorebro.com'
+const LIVE_BASE_URL = 'https://backend.addabuy.com'
+const LIVE_BACKEND_HOST = 'backend.addabuy.com'
+const LEGACY_BACKEND_HOST = 'backend.jashorebro.com'
 const isLoopback = (hostname) => ['localhost', '127.0.0.1', '[::1]'].includes(hostname)
+const normalizeStoragePath = (path) => path
+  .replace(/(^|\/)api\/storage\//gi, '$1storage/')
+  .replace(/(^|\/)storage(?:\/storage)+\//gi, '$1storage/')
 const configuredMediaBase = (() => {
   try {
     const configured = new URL(import.meta.env.VITE_API_BASE_URL || LIVE_BASE_URL, window.location.origin)
@@ -24,27 +29,37 @@ export function resolveImageUrl(url, fallback = '') {
   if (!url || typeof url !== 'string') return fallback
 
   let trimmed = url.trim()
-  if (!trimmed) return fallback
+  if (!trimmed || /^(?:undefined|null)(?:\/|$)/i.test(trimmed)) return fallback
 
-  // Clean double storage if present
-  trimmed = trimmed.replace(/\/storage\/storage\//g, '/storage/')
-
-  if (usesLocalMedia) {
+  if (/^(?:https?:)?\/\//i.test(trimmed)) {
     try {
-      const absolute = new URL(trimmed)
-      if (['http:', 'https:'].includes(absolute.protocol) && isLoopback(absolute.hostname)) return trimmed
-    } catch { /* Relative media paths are resolved below. */ }
-  }
+      const absolute = new URL(trimmed, LIVE_BASE_URL)
+      const hostname = absolute.hostname.toLowerCase()
 
-  // If URL references localhost or 127.0.0.1 (any port)
-  if (/^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?/i.test(trimmed)) {
-    return trimmed.replace(/^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?/i, LIVE_BASE_URL)
-  }
+      if (isLoopback(hostname)) {
+        if (usesLocalMedia) {
+          absolute.pathname = normalizeStoragePath(absolute.pathname)
+          return absolute.toString()
+        }
+        absolute.hostname = LIVE_BACKEND_HOST
+        absolute.protocol = 'https:'
+        absolute.pathname = normalizeStoragePath(absolute.pathname)
+        return absolute.toString()
+      }
 
-  // If already absolute URL
-  if (/^https?:\/\//i.test(trimmed)) {
+      if (hostname === LEGACY_BACKEND_HOST || hostname === LIVE_BACKEND_HOST) {
+        absolute.hostname = LIVE_BACKEND_HOST
+        absolute.protocol = 'https:'
+        absolute.pathname = normalizeStoragePath(absolute.pathname)
+        return absolute.toString()
+      }
+    } catch {
+      return fallback
+    }
     return trimmed
   }
+
+  trimmed = normalizeStoragePath(trimmed)
 
   // Strip public/ prefix if any
   if (trimmed.startsWith('public/')) {

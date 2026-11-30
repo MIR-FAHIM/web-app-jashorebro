@@ -1,3 +1,5 @@
+import { useLocale } from '@/shared/i18n/LocaleProvider'
+import { translateApiError } from '@/shared/i18n/errors'
 import {
   Clock,
   Package,
@@ -14,11 +16,10 @@ import {
 import { Badge } from '@/shared/ui/Badge'
 
 export function OrderTimeline({ histories = [], isAdmin = false, className = '' }) {
+  const { t, formatDate } = useLocale()
   if (!histories || histories.length === 0) {
     return (
-      <div className={`p-4 rounded-xl bg-slate-950/40 border border-slate-800 text-center text-xs text-slate-400 ${className}`}>
-        No status history recorded yet.
-      </div>
+      <div className={`p-4 rounded-xl bg-slate-950/40 border border-slate-800 text-center text-xs text-slate-400 ${className}`}>{t('commerce11.timeline.empty')}</div>
     )
   }
 
@@ -26,7 +27,7 @@ export function OrderTimeline({ histories = [], isAdmin = false, className = '' 
     switch (status) {
       case 'awaiting_group':
         return {
-          label: 'Awaiting Group Drop',
+          label: t('commerce11.timeline.awaiting'),
           icon: Users,
           color: 'text-amber-400',
           bg: 'bg-amber-500/15',
@@ -34,7 +35,7 @@ export function OrderTimeline({ histories = [], isAdmin = false, className = '' 
         }
       case 'pending':
         return {
-          label: 'Order Placed (Pending)',
+          label: t('commerce11.timeline.pending'),
           icon: Clock,
           color: 'text-orange-400',
           bg: 'bg-orange-500/15',
@@ -42,7 +43,7 @@ export function OrderTimeline({ histories = [], isAdmin = false, className = '' 
         }
       case 'processing':
         return {
-          label: 'Processing in Hub',
+          label: t('commerce11.timeline.processing'),
           icon: Package,
           color: 'text-purple-400',
           bg: 'bg-purple-500/15',
@@ -50,7 +51,7 @@ export function OrderTimeline({ histories = [], isAdmin = false, className = '' 
         }
       case 'shipped':
         return {
-          label: 'Shipped & In Transit',
+          label: t('commerce11.timeline.shipped'),
           icon: Truck,
           color: 'text-blue-400',
           bg: 'bg-blue-500/15',
@@ -58,7 +59,7 @@ export function OrderTimeline({ histories = [], isAdmin = false, className = '' 
         }
       case 'delivered':
         return {
-          label: 'Delivered',
+          label: t('commerce11.status.delivered'),
           icon: CheckCircle2,
           color: 'text-emerald-400',
           bg: 'bg-emerald-500/15',
@@ -66,15 +67,17 @@ export function OrderTimeline({ histories = [], isAdmin = false, className = '' 
         }
       case 'cancelled':
         return {
-          label: 'Cancelled',
+          label: t('commerce11.status.cancelled'),
           icon: XCircle,
           color: 'text-red-400',
           bg: 'bg-red-500/15',
           border: 'border-red-500/30',
         }
+      case 'group_confirmed':
+        return { label: t('commerce11.status.group_confirmed'), icon: Users, color: 'text-emerald-400', bg: 'bg-emerald-500/15', border: 'border-emerald-500/30' }
       default:
         return {
-          label: status,
+          label: t('commerce11.status.unknown'),
           icon: Clock,
           color: 'text-slate-400',
           bg: 'bg-slate-800',
@@ -84,19 +87,7 @@ export function OrderTimeline({ histories = [], isAdmin = false, className = '' 
   }
 
   const formatDateTime = (timestamp) => {
-    if (!timestamp) return ''
-    try {
-      const d = new Date(timestamp)
-      return d.toLocaleString(undefined, {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      })
-    } catch {
-      return timestamp
-    }
+    return formatDate(timestamp, { hour: '2-digit', minute: '2-digit' })
   }
 
   const getActorBadge = (event) => {
@@ -105,21 +96,21 @@ export function OrderTimeline({ histories = [], isAdmin = false, className = '' 
         return (
           <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-purple-500/15 text-purple-300 border border-purple-500/30 font-medium">
             <Shield size={11} />
-            <span>Admin: {event.changed_by_user?.name || 'Staff'}</span>
+            <span>{t('commerce11.timeline.admin', { name: event.changed_by_user?.name || t('commerce11.timeline.staff') })}</span>
           </span>
         )
       case 'customer':
         return (
           <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-blue-500/15 text-blue-300 border border-blue-500/30 font-medium">
             <User size={11} />
-            <span>Customer</span>
+            <span>{t('commerce11.timeline.customer')}</span>
           </span>
         )
       default:
         return (
           <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-slate-800 text-slate-400 border border-slate-700 font-medium">
             <Bot size={11} />
-            <span>System</span>
+            <span>{t('commerce11.timeline.system')}</span>
           </span>
         )
     }
@@ -159,7 +150,7 @@ export function OrderTimeline({ histories = [], isAdmin = false, className = '' 
                     {event.from_status ? (
                       <div className="flex items-center gap-1 font-semibold text-white">
                         <span className="capitalize text-slate-400">
-                          {event.from_status.replace('_', ' ')}
+                          {getStatusConfig(event.from_status).label}
                         </span>
                         <ArrowRight size={11} className="text-slate-500 shrink-0" />
                         <span className={cfg.color}>
@@ -173,7 +164,7 @@ export function OrderTimeline({ histories = [], isAdmin = false, className = '' 
                     )}
 
                     <Badge size="sm" className={`${cfg.bg} ${cfg.color} ${cfg.border} text-[10px]`}>
-                      {event.to_status}
+                      {getStatusConfig(event.to_status).label}
                     </Badge>
                   </div>
 
@@ -194,13 +185,13 @@ export function OrderTimeline({ histories = [], isAdmin = false, className = '' 
                   <div className="mt-2.5 pt-2 border-t border-slate-800/80 space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5">
-                        <span className="text-[10px] text-slate-500">Actor:</span>
+                        <span className="text-[10px] text-slate-500">{t('commerce11.timeline.actor')}</span>
                         {getActorBadge(event)}
                       </div>
 
                       {event.event_key && (
                         <span className="text-[9px] font-mono text-slate-500 truncate max-w-[150px]">
-                          Key: {event.event_key}
+                          {t('commerce11.timeline.key', { key: event.event_key })}
                         </span>
                       )}
                     </div>
@@ -209,7 +200,7 @@ export function OrderTimeline({ histories = [], isAdmin = false, className = '' 
                       <div className="p-2 rounded-lg bg-amber-500/10 border border-amber-500/25 text-amber-300 text-[11px] flex items-start gap-1.5 mt-1.5">
                         <Lock size={12} className="shrink-0 text-amber-400 mt-0.5" />
                         <div>
-                          <span className="font-semibold text-amber-200">Staff Note: </span>
+                          <span className="font-semibold text-amber-200">{t('commerce11.timeline.staffNote')}</span>
                           <span>{event.internal_note}</span>
                         </div>
                       </div>

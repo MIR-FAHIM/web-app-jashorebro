@@ -19,7 +19,8 @@ import {
 import { Avatar } from '@/shared/ui/Avatar'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
-import { formatCurrency } from '@/shared/lib/formatCurrency'
+import { useLocale } from '@/shared/i18n/LocaleProvider'
+import { translateApiError } from '@/shared/i18n/errors'
 import { resolveImageUrl } from '@/shared/lib/mediaUrl'
 import { useAuth } from '@/features/auth/model/authContext'
 import { ReactionButtonsBar } from './ReactionButtonsBar'
@@ -28,11 +29,11 @@ import { ReportCommentModal } from './ReportCommentModal'
 import { commentApi } from '../../api/commentApi'
 
 const TYPE_CONFIG = {
-  experience: { label: 'Real Experience', icon: Sparkles, badgeClass: 'bg-amber-500/15 text-amber-400 border-amber-500/30' },
-  question: { label: 'Question', icon: HelpCircle, badgeClass: 'bg-blue-500/15 text-blue-400 border-blue-500/30' },
-  deal: { label: 'Deal Suggestion', icon: Tag, badgeClass: 'bg-orange-500/15 text-orange-400 border-orange-500/30' },
-  alternative: { label: 'Alternative Pick', icon: Repeat, badgeClass: 'bg-purple-500/15 text-purple-400 border-purple-500/30' },
-  general: { label: 'Discussion', icon: MessageSquare, badgeClass: 'bg-slate-800 text-slate-400 border-slate-700' },
+  experience: { icon: Sparkles, badgeClass: 'bg-amber-500/15 text-amber-400 border-amber-500/30' },
+  question: { icon: HelpCircle, badgeClass: 'bg-blue-500/15 text-blue-400 border-blue-500/30' },
+  deal: { icon: Tag, badgeClass: 'bg-orange-500/15 text-orange-400 border-orange-500/30' },
+  alternative: { icon: Repeat, badgeClass: 'bg-purple-500/15 text-purple-400 border-purple-500/30' },
+  general: { icon: MessageSquare, badgeClass: 'bg-slate-800 text-slate-400 border-slate-700' },
 }
 
 /**
@@ -70,7 +71,9 @@ export function CommentCard({
   onCommentDeleted,
   onReplyAdded,
 }) {
+  const { t, formatMoney, formatDate } = useLocale()
   const { user } = useAuth()
+  const [actionError, setActionError] = useState(null)
 
   const [isReplying, setIsReplying] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
@@ -89,42 +92,31 @@ export function CommentCard({
   const TypeIcon = typeMeta.icon
 
   // Format timestamp
-  const formatTime = (isoString) => {
-    if (!isoString) return ''
-    try {
-      const date = new Date(isoString)
-      return date.toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        hour: 'numeric',
-        minute: '2-digit',
-      })
-    } catch {
-      return ''
-    }
-  }
+  const formatTime = (isoString) => formatDate(isoString, { hour: 'numeric', minute: '2-digit' })
 
   const handleSaveEdit = async () => {
     if (!editContent.trim()) return
+    setActionError(null)
     setIsSavingEdit(true)
     try {
       const updated = await commentApi.updateComment(comment.id, editContent.trim())
       setIsEditing(false)
       onCommentUpdated?.(updated)
     } catch (err) {
-      alert(err.message || 'Failed to update comment.')
+      setActionError({ error: err, key: 'products11.updateCommentError' })
     } finally {
       setIsSavingEdit(false)
     }
   }
 
   const handleDelete = async (targetId = comment.id) => {
-    if (!window.confirm('Are you sure you want to delete this comment?')) return
+    if (!window.confirm(t('products11.deleteCommentConfirm'))) return
+    setActionError(null)
     try {
       await commentApi.deleteComment(targetId)
       onCommentDeleted?.(targetId)
     } catch (err) {
-      alert(err.message || 'Failed to delete comment.')
+      setActionError({ error: err, key: 'products11.deleteCommentError' })
     }
   }
 
@@ -135,6 +127,7 @@ export function CommentCard({
 
   return (
     <div className="rounded-2xl bg-slate-900 border border-slate-800/80 p-3.5 space-y-3 transition-colors min-w-0 max-w-full overflow-hidden">
+      {actionError && <p role="alert" className="text-xs text-danger">{translateApiError(actionError.error, t, actionError.key)}</p>}
       {/* Author and Metadata Header */}
       <div className="flex items-start justify-between gap-2 min-w-0">
         <div className="flex items-start gap-2.5 min-w-0 flex-1">
@@ -163,7 +156,7 @@ export function CommentCard({
               {comment.is_verified_purchase && (
                 <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
                   <CheckCircle2 size={10} />
-                  <span>Verified</span>
+                  <span>{t('products11.verified')}</span>
                 </span>
               )}
 
@@ -173,21 +166,21 @@ export function CommentCard({
                   className={`inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full text-[9px] font-bold border ${typeMeta.badgeClass}`}
                 >
                   <TypeIcon size={10} />
-                  <span>{typeMeta.label}</span>
+                  <span>{t(`products11.commentBadge.${comment.comment_type || 'general'}`)}</span>
                 </span>
               )}
 
               {comment.is_pinned && (
                 <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-orange-500/15 text-orange-400 border border-orange-500/30">
                   <Pin size={10} />
-                  <span>Pinned</span>
+                  <span>{t('products11.pinned')}</span>
                 </span>
               )}
             </div>
 
             <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-slate-500">
               <span>{formatTime(comment.created_at)}</span>
-              {comment.edited_at && <span className="italic">(edited)</span>}
+              {comment.edited_at && <span className="italic">{t('products11.edited')}</span>}
               {comment.user?.locality && (
                 <>
                   <span>•</span>
@@ -205,7 +198,7 @@ export function CommentCard({
               <button
                 type="button"
                 onClick={() => setIsEditing(true)}
-                title="Edit Comment"
+                title={t('products11.editComment')} aria-label={t('products11.editComment')}
                 className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
               >
                 <Edit2 size={13} />
@@ -213,7 +206,7 @@ export function CommentCard({
               <button
                 type="button"
                 onClick={() => handleDelete(comment.id)}
-                title="Delete Comment"
+                title={t('products11.deleteComment')} aria-label={t('products11.deleteComment')}
                 className="p-1 rounded-md text-slate-400 hover:text-red-400 hover:bg-red-950/40 transition-colors"
               >
                 <Trash2 size={13} />
@@ -224,7 +217,7 @@ export function CommentCard({
           <button
             type="button"
             onClick={() => handleOpenReport(comment)}
-            title="Report Comment"
+            title={t('products11.reportTitle')} aria-label={t('products11.reportTitle')}
             className="p-1 rounded-md text-slate-500 hover:text-amber-400 hover:bg-slate-800 transition-colors"
           >
             <Flag size={13} />
@@ -236,6 +229,7 @@ export function CommentCard({
       {isEditing ? (
         <div className="space-y-2 pt-1 min-w-0">
           <textarea
+            aria-label={t('products11.editComment')}
             rows={3}
             value={editContent}
             onChange={(e) => setEditContent(e.target.value)}
@@ -249,7 +243,7 @@ export function CommentCard({
               onClick={() => setIsEditing(false)}
               className="text-xs text-slate-400 h-7 px-2"
             >
-              Cancel
+              {t('products11.cancel')}
             </Button>
             <Button
               type="button"
@@ -258,7 +252,7 @@ export function CommentCard({
               onClick={handleSaveEdit}
               className="bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold px-3 h-7"
             >
-              Save
+              {t('products11.save')}
             </Button>
           </div>
         </div>
@@ -272,7 +266,7 @@ export function CommentCard({
       {comment.price_suggestion && (
         <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-orange-500/10 border border-orange-500/30 text-[11px] font-bold text-orange-400 min-w-0">
           <Tag size={12} />
-          <span>Suggested Price: {formatCurrency(comment.price_suggestion)}</span>
+          <span>{t('products11.suggestedPrice', { price: formatMoney(comment.price_suggestion) })}</span>
         </div>
       )}
 
@@ -281,7 +275,7 @@ export function CommentCard({
         <div className="pt-0.5">
           <img
             src={resolveImageUrl(comment.attachment_url)}
-            alt="Comment Attachment"
+            alt={t('products11.commentAttachment')}
             onClick={() => setSelectedPhotoPreview(resolveImageUrl(comment.attachment_url))}
             className="max-h-48 max-w-full object-cover rounded-xl border border-slate-800 cursor-zoom-in hover:opacity-95 transition-opacity bg-slate-950"
           />
@@ -307,14 +301,14 @@ export function CommentCard({
           )}
           <div className="flex-1 min-w-0">
             <p className="text-[10px] font-bold text-purple-400 flex items-center gap-1">
-              <span>Alternative Choice</span>
+              <span>{t('products11.alternativeChoice')}</span>
               <ExternalLink size={10} />
             </p>
             <p className="font-bold text-xs text-white truncate group-hover:text-purple-300">
               {comment.alternative_product.title}
             </p>
             <p className="text-[11px] font-bold text-emerald-400 mt-0.5">
-              {formatCurrency(comment.alternative_product.base_price)}
+              {formatMoney(comment.alternative_product.base_price)}
             </p>
           </div>
         </Link>
@@ -342,7 +336,7 @@ export function CommentCard({
           className="h-7 px-2 text-[11px] font-bold text-slate-400 hover:text-orange-400 hover:bg-slate-800 shrink-0"
         >
           <CornerDownRight size={12} className="mr-1" />
-          <span>Reply</span>
+          <span>{t('products11.reply')}</span>
         </Button>
       </div>
 
@@ -392,7 +386,7 @@ export function CommentCard({
                         {reply.is_verified_purchase && (
                           <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
                             <CheckCircle2 size={9} />
-                            <span>Verified</span>
+                            <span>{t('products11.verified')}</span>
                           </span>
                         )}
                       </div>
@@ -407,6 +401,7 @@ export function CommentCard({
                       <button
                         type="button"
                         onClick={() => handleDelete(reply.id)}
+                        aria-label={t('products11.deleteComment')}
                         className="p-1 rounded text-slate-500 hover:text-red-400"
                       >
                         <Trash2 size={12} />
@@ -415,6 +410,7 @@ export function CommentCard({
                     <button
                       type="button"
                       onClick={() => handleOpenReport(reply)}
+                      aria-label={t('products11.reportTitle')}
                       className="p-1 rounded text-slate-500 hover:text-amber-400"
                     >
                       <Flag size={12} />
@@ -450,12 +446,13 @@ export function CommentCard({
           <div className="relative max-w-3xl max-h-[90vh]">
             <img
               src={selectedPhotoPreview}
-              alt="Enlarged attachment"
+              alt={t('products11.enlargedAttachment')}
               className="max-h-[85vh] max-w-full rounded-2xl shadow-2xl object-contain border border-slate-700"
             />
             <button
               type="button"
               onClick={() => setSelectedPhotoPreview(null)}
+              aria-label={t('products11.closeDialog')}
               className="absolute -top-3 -right-3 size-8 rounded-full bg-slate-900 border border-slate-700 text-white flex items-center justify-center shadow-lg"
             >
               <X size={16} />

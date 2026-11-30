@@ -21,6 +21,7 @@ import { Button } from '@/shared/ui/Button'
 import { Badge } from '@/shared/ui/Badge'
 import { formatCurrency } from '@/shared/lib/formatCurrency'
 import { adminCatalogApi } from '../../api/adminCatalogApi'
+import { resolveImageUrl } from '@/shared/lib/mediaUrl'
 
 export function ProductFormModal({ isOpen, onClose, productToEdit, onSaved }) {
   const isEditing = Boolean(productToEdit?.id)
@@ -817,7 +818,7 @@ export function ProductFormModal({ isOpen, onClose, productToEdit, onSaved }) {
                           img.is_primary ? 'border-orange-500 ring-2 ring-orange-500/30' : 'border-slate-800'
                         }`}
                       >
-                        <img src={img.image_url} alt="" className="size-full object-cover" />
+                        <img src={resolveImageUrl(img.image_url)} alt="" className="size-full object-cover" />
                         {img.is_primary && (
                           <span className="absolute top-1.5 left-1.5 bg-orange-500 text-white p-1 rounded-md shadow-xs">
                             <Star size={11} className="fill-white" />

@@ -1,193 +1,59 @@
-import { useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { EyeOff, ThumbsDown, UserX } from 'lucide-react'
 import { Dialog } from '@/shared/ui/Dialog'
 import { Button } from '@/shared/ui/Button'
-import { EyeOff, ThumbsDown, UserX, AlertTriangle, CheckCircle2 } from 'lucide-react'
+import { useAuth } from '@/features/auth/model/authContext'
+import { useLocale } from '@/shared/i18n/LocaleProvider'
 import { communityApi } from '@/features/community/api/communityApi'
+import { allowedFeedbackActions } from './FeedCardParts'
 
-const FEEDBACK_OPTIONS = [
-  {
-    action: 'hide',
-    icon: EyeOff,
-    label: 'Hide this post',
-    description: 'Stop seeing this particular recommendation or post.',
-    reasons: ['Not interested', 'Already bought this', 'Irrelevant to me', 'Seen too many times'],
-  },
-  {
-    action: 'less_like_this',
-    icon: ThumbsDown,
-    label: 'Show less like this',
-    description: 'Tune your recommendations to see fewer similar items.',
-    reasons: ['Too frequent', 'Not my style', 'Pricing too high', 'Other'],
-  },
-  {
-    action: 'mute_author',
-    icon: UserX,
-    label: 'Mute this author',
-    description: 'Do not show posts from this author in your public feed.',
-    reasons: ['Spammy recommendations', 'Not interested in their content', 'Other'],
-  },
-  {
-    action: 'mute_topic',
-    icon: AlertTriangle,
-    label: 'Report inappropriate content',
-    description: 'Report content violating community discovery guidelines.',
-    reasons: ['Spam or misleading', 'Inappropriate images or text', 'Commercial violation', 'Harassment'],
-  },
-]
-
-export function FeedFeedbackModal({ isOpen, onClose, item, onFeedbackApplied }) {
-  const [selectedAction, setSelectedAction] = useState(null)
-  const [selectedReason, setSelectedReason] = useState('')
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [submitted, setSubmitted] = useState(false)
-  const [error, setError] = useState(null)
-
-  if (!item) return null
-
-  const handleActionSelect = (option) => {
-    setSelectedAction(option)
-    setSelectedReason(option.reasons[0])
-  }
-
-  const handleSubmit = async () => {
-    if (!selectedAction) return
-    setIsSubmitting(true)
-    setError(null)
-
+function FeedbackDialog({ isOpen, onClose, item, onFeedbackApplied, initialAction }) {
+  const { user, isAuthenticated } = useAuth()
+  const { t } = useLocale()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const id = useId()
+  const allowed = allowedFeedbackActions(item, user?.id)
+  const [action, setAction] = useState(allowed.includes(initialAction) ? initialAction : null)
+  const [reason, setReason] = useState('')
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState(false)
+  const busy = useRef(false)
+  const mounted = useRef(true)
+  useLayoutEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
+  const name = item.actor?.name || item.actor?.username || t('feedCard.author')
+  const cardTitle = item.product?.title || item.drop_details?.title || item.actor?.name
+  const close = () => { if (!busy.current) onClose() }
+  const save = async (event) => {
+    event.preventDefault()
+    if (busy.current || !allowed.includes(action)) return
+    if (!isAuthenticated) { onClose(); navigate('/auth', { state: { from: location } }); return }
+    busy.current = true
+    setPending(true)
+    setError(false)
     try {
-      await communityApi.feed.addFeedback({
-        feed_item_id: item.feed_item_id,
-        content_type: item.type,
-        source_id: item.source_id,
-        action: selectedAction.action,
-        target_author_id: item.actor?.id || null,
-        reason: selectedReason,
-      })
-
-      setSubmitted(true)
-      setTimeout(() => {
-        onFeedbackApplied?.(item.feed_item_id, selectedAction.action)
-        handleClose()
-      }, 900)
-    } catch (err) {
-      setError(err?.message || 'Failed to submit feedback.')
-    } finally {
-      setIsSubmitting(false)
-    }
+      await communityApi.feed.addFeedback({ feed_item_id: item.feed_item_id, content_type: item.type, source_id: item.source_id, action, target_author_id: action === 'mute_author' ? item.actor.id : null, reason: reason.trim() || null })
+      if (!mounted.current) return
+      onFeedbackApplied?.(item.feed_item_id, action)
+      onClose()
+    } catch { if (mounted.current) setError(true) }
+    finally { busy.current = false; if (mounted.current) setPending(false) }
   }
+  return <Dialog isOpen={isOpen} onClose={close} title={t('feedCard.feedbackTitle')} description={cardTitle ? t('feedCard.feedbackFor', { title: cardTitle }) : t('feedCard.feedbackDescription')} closeLabel={t('feedCard.closeFeedback')}>
+    <form onSubmit={save} className="space-y-4">
+      {error && <p role="alert" className="rounded-xl border border-danger/30 p-3 text-sm text-danger">{t('feedCard.feedbackError')}</p>}
+      {allowed.length > 0 ? <><fieldset disabled={pending} className="space-y-2"><legend className="mb-2 text-sm font-semibold text-ink">{t('feedCard.feedbackChoose')}</legend>{allowed.map((option) => {
+        const Icon = option === 'hide' ? EyeOff : option === 'less_like_this' ? ThumbsDown : UserX
+        return <label key={option} className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border p-3 ${option === action ? 'border-brand bg-brand/5' : 'border-line'}`}><input type="radio" name={`${id}-action`} checked={option === action} onChange={() => setAction(option)} className="mt-1 size-4 shrink-0" /><Icon size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-muted" /><span className="min-w-0"><span className="block break-words text-sm font-semibold text-ink">{t(`feedCard.action.${option}`, { name })}</span><span className="mt-1 block text-xs leading-relaxed text-muted">{t(`feedCard.feedback.${option}`)}</span></span></label>
+      })}</fieldset><div className="space-y-2"><label htmlFor={`${id}-reason`} className="block text-sm font-medium text-ink">{t('feedCard.feedbackReason')}</label><textarea id={`${id}-reason`} rows={2} maxLength={255} value={reason} onChange={(event) => setReason(event.target.value)} disabled={pending} className="w-full rounded-xl border border-line bg-canvas p-3 text-sm text-ink" /></div></> : <p className="text-sm text-muted">{t('feedCard.feedbackUnavailable')}</p>}
+      <div className="flex flex-wrap justify-end gap-2"><Button variant="secondary" disabled={pending} onClick={close}>{t('feedCard.cancel')}</Button>{allowed.length > 0 && <Button type="submit" isLoading={pending} disabled={!allowed.includes(action)}>{t(pending ? 'feedCard.feedbackSaving' : 'feedCard.feedbackConfirm')}</Button>}</div>
+    </form>
+  </Dialog>
+}
 
-  const handleClose = () => {
-    setSelectedAction(null)
-    setSelectedReason('')
-    setSubmitted(false)
-    setError(null)
-    onClose()
-  }
-
-  return (
-    <Dialog
-      isOpen={isOpen}
-      onClose={handleClose}
-      title={submitted ? 'Preferences Updated' : 'Feed Preferences'}
-      description={
-        submitted
-          ? 'Your feed will be customized based on your preference.'
-          : 'Control what you discover in your JashoreBro public feed.'
-      }
-    >
-      {submitted ? (
-        <div className="flex flex-col items-center justify-center py-6 text-center space-y-2">
-          <CheckCircle2 size={40} className="text-success animate-in zoom-in" />
-          <p className="text-sm font-semibold text-ink">Thanks for tuning your feed!</p>
-          <p className="text-xs text-muted">We will adjust what you see accordingly.</p>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {error && (
-            <div className="rounded-xl border border-danger/30 bg-danger-soft p-3 text-xs text-danger">
-              {error}
-            </div>
-          )}
-
-          {!selectedAction ? (
-            <div className="space-y-2">
-              {FEEDBACK_OPTIONS.map((opt) => {
-                const Icon = opt.icon
-                // Skip mute author if there is no author
-                if (opt.action === 'mute_author' && !item.actor?.id) {
-                  return null
-                }
-                return (
-                  <button
-                    key={opt.action}
-                    type="button"
-                    onClick={() => handleActionSelect(opt)}
-                    className="flex w-full items-start gap-3 rounded-2xl border border-line bg-surface p-3 text-left transition hover:border-brand/40 hover:bg-brand/5 cursor-pointer"
-                  >
-                    <div className="mt-0.5 rounded-xl bg-field-bg p-2 text-soft">
-                      <Icon size={18} />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold text-ink">
-                        {opt.action === 'mute_author' && item.actor?.name
-                          ? `Mute ${item.actor.name}`
-                          : opt.label}
-                      </p>
-                      <p className="text-xs text-muted">{opt.description}</p>
-                    </div>
-                  </button>
-                )
-              })}
-            </div>
-          ) : (
-            <div className="space-y-4">
-              <div className="rounded-2xl border border-line bg-surface p-3">
-                <p className="text-xs font-semibold text-ink mb-1">
-                  Why are you choosing &ldquo;{selectedAction.label}&rdquo;?
-                </p>
-                <div className="mt-2 space-y-1.5">
-                  {selectedAction.reasons.map((r) => (
-                    <label
-                      key={r}
-                      className="flex items-center gap-2 rounded-xl p-2 text-xs text-soft hover:bg-field-bg cursor-pointer"
-                    >
-                      <input
-                        type="radio"
-                        name="reason"
-                        value={r}
-                        checked={selectedReason === r}
-                        onChange={(e) => setSelectedReason(e.target.value)}
-                        className="text-brand focus:ring-0"
-                      />
-                      <span>{r}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setSelectedAction(null)}
-                >
-                  Back
-                </Button>
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  isLoading={isSubmitting}
-                  onClick={handleSubmit}
-                >
-                  Confirm
-                </Button>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-    </Dialog>
-  )
+export function FeedFeedbackModal(props) {
+  const { user } = useAuth()
+  if (!props.isOpen || !props.item) return null
+  return <FeedbackDialog key={JSON.stringify([user?.id ?? null, props.item.feed_item_id])} {...props} />
 }

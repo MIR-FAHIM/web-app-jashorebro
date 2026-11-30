@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   Bell,
   Package,
@@ -21,21 +21,13 @@ import { Button } from '@/shared/ui/Button'
 import { notificationsApi } from '@/shared/api/notificationsApi'
 import { useAuth } from '@/features/auth/model/authContext'
 import { cn } from '@/shared/lib/cn'
+import { useLocale } from '@/shared/i18n/LocaleProvider'
+import { translateApiError } from '@/shared/i18n/errors'
+import { localizedNotification } from '@/shared/i18n/notifications'
 
-function formatNotificationTime(utcString) {
-  if (!utcString) return ''
-  try {
-    const d = new Date(utcString)
-    return new Intl.DateTimeFormat(undefined, {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    }).format(d)
-  } catch {
-    return utcString
-  }
-}
-
-export default function NotificationsPage() {
+function NotificationsContent() {
+  const locale = useLocale()
+  const { t, formatDate, formatNumber } = locale
   const { user } = useAuth()
   const navigate = useNavigate()
   const [notifications, setNotifications] = useState([])
@@ -68,7 +60,7 @@ export default function NotificationsPage() {
         }
       }
     } catch (err) {
-      setError(err?.message || 'Failed to load notifications.')
+      setError(err)
     } finally {
       setLoading(false)
     }
@@ -141,14 +133,14 @@ export default function NotificationsPage() {
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-xl font-bold tracking-tight text-ink">Notifications</h1>
+              <h1 className="text-xl font-bold tracking-tight text-ink">{t('accounts11.notifications')}</h1>
               {unreadCount > 0 && (
                 <Badge variant="unlocked" size="sm" className="bg-brand/15 text-brand border-brand/20">
-                  {unreadCount} unread
+                  {t('accounts11.unreadCount', { count: unreadCount })}
                 </Badge>
               )}
             </div>
-            <p className="text-xs text-muted">Stay up to date with your orders, group drops, and account alerts.</p>
+            <p className="text-xs text-muted">{t('accounts11.notificationsDescription')}</p>
           </div>
         </div>
 
@@ -162,7 +154,7 @@ export default function NotificationsPage() {
               className="text-xs"
             >
               <Check size={13} className="mr-1" />
-              Mark all as read
+              {t('accounts11.markAllRead')}
             </Button>
           )}
 
@@ -171,7 +163,8 @@ export default function NotificationsPage() {
             size="sm"
             onClick={fetchNotifications}
             disabled={loading}
-            title="Refresh notifications"
+            title={t('accounts11.refreshNotifications')}
+            aria-label={t('accounts11.refreshNotifications')}
           >
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
           </Button>
@@ -193,7 +186,7 @@ export default function NotificationsPage() {
               : 'bg-elevated text-muted hover:text-ink'
           )}
         >
-          All Activity
+          {t('accounts11.allActivity')}
         </button>
         <button
           type="button"
@@ -208,7 +201,7 @@ export default function NotificationsPage() {
               : 'bg-elevated text-muted hover:text-ink'
           )}
         >
-          Unread Only {unreadCount > 0 && `(${unreadCount})`}
+          {t('accounts11.unreadOnly')} {unreadCount > 0 && `(${formatNumber(unreadCount)})`}
         </button>
       </div>
 
@@ -217,9 +210,9 @@ export default function NotificationsPage() {
         <Card className="border-red-500/20 bg-red-500/10 p-4 mb-5">
           <div className="flex items-center gap-3 text-red-500 text-xs">
             <AlertCircle size={16} className="shrink-0" />
-            <span>{error}</span>
+            <span>{translateApiError(error, t, 'accounts11.notificationsError')}</span>
             <Button variant="ghost" size="xs" onClick={fetchNotifications} className="ml-auto">
-              Retry
+              {t('accounts11.retry')}
             </Button>
           </div>
         </Card>
@@ -230,21 +223,22 @@ export default function NotificationsPage() {
         {loading && notifications.length === 0 ? (
           <div className="py-20 text-center text-muted">
             <RefreshCw size={24} className="animate-spin text-brand mx-auto mb-3" />
-            <p className="text-sm font-semibold text-ink">Loading notifications...</p>
+            <p className="text-sm font-semibold text-ink">{t('accounts11.loadingNotifications')}</p>
           </div>
         ) : notifications.length === 0 ? (
           <Card className="p-12 text-center border-dashed">
             <Inbox size={36} className="stroke-1 text-muted mx-auto mb-3" />
-            <h3 className="text-sm font-bold text-ink">No notifications yet</h3>
+            <h3 className="text-sm font-bold text-ink">{t('accounts11.noNotificationsYet')}</h3>
             <p className="text-xs text-muted mt-1 max-w-sm mx-auto">
               {filter === 'unread'
-                ? "You've read all your notifications! Check back later for updates."
-                : 'When you place orders or participate in drops, your activity alerts will show up here.'}
+                ? t('accounts11.readAllNotifications')
+                : t('accounts11.notificationsEmptyDescription')}
             </p>
           </Card>
         ) : (
           notifications.map((item) => {
             const isUnread = !item.read_at
+            const text = localizedNotification(item, locale)
             return (
               <Card
                 key={item.id}
@@ -265,29 +259,29 @@ export default function NotificationsPage() {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
                     <h4 className={cn('text-sm', isUnread ? 'font-bold text-ink' : 'font-semibold text-ink/80')}>
-                      {item.title}
+                      {text.title}
                     </h4>
                     {isUnread && (
                       <span className="flex items-center gap-1 rounded-full bg-brand/15 px-2 py-0.5 text-[10px] font-bold text-brand">
                         <span className="size-1.5 rounded-full bg-brand animate-ping" />
-                        New
+                        {t('accounts11.new')}
                       </span>
                     )}
                   </div>
 
                   <p className="mt-1 text-xs text-muted leading-relaxed">
-                    {item.message}
+                    {text.message}
                   </p>
 
                   <div className="mt-2.5 flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1 text-[11px] text-soft">
                       <Clock size={11} />
-                      <span>{formatNotificationTime(item.created_at)}</span>
+                      <span>{formatDate(item.created_at, { hour: 'numeric', minute: '2-digit' })}</span>
                     </div>
 
                     {(item.action_url || item.data?.action_url) && (
                       <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand group-hover:underline">
-                        <span>View Details</span>
+                        <span>{t('accounts11.viewDetails')}</span>
                         <ArrowRight size={11} className="transition-transform group-hover:translate-x-0.5" />
                       </span>
                     )}
@@ -303,8 +297,7 @@ export default function NotificationsPage() {
       {meta.total > meta.per_page && (
         <div className="flex items-center justify-between border-t border-line mt-6 pt-4 text-xs text-muted">
           <div>
-            Showing {(meta.current_page - 1) * meta.per_page + 1} to{' '}
-            {Math.min(meta.current_page * meta.per_page, meta.total)} of {meta.total} notifications
+            {t('accounts11.notificationRange', { first: (meta.current_page - 1) * meta.per_page + 1, last: Math.min(meta.current_page * meta.per_page, meta.total), count: meta.total })}
           </div>
 
           <div className="flex items-center gap-2">
@@ -314,10 +307,10 @@ export default function NotificationsPage() {
               disabled={meta.current_page <= 1 || loading}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
             >
-              Previous
+              {t('accounts11.previous')}
             </Button>
             <span className="font-mono text-[11px]">
-              Page {meta.current_page} of {meta.last_page}
+              {t('accounts11.page', { page: meta.current_page, count: meta.last_page })}
             </span>
             <Button
               variant="outline"
@@ -325,11 +318,20 @@ export default function NotificationsPage() {
               disabled={meta.current_page >= meta.last_page || loading}
               onClick={() => setPage((p) => p + 1)}
             >
-              Next
+              {t('accounts11.next')}
             </Button>
           </div>
         </div>
       )}
     </div>
   )
+}
+
+export default function NotificationsPage() {
+  const { user, isLoading } = useAuth()
+  const { t } = useLocale()
+  const location = useLocation()
+  if (isLoading) return <p role="status" className="py-8 text-center text-sm text-muted">{t('accounts11.loadingAccount')}</p>
+  if (!user) return <Card className="mx-auto max-w-md space-y-4 p-6 text-center"><h1 className="text-xl font-semibold text-ink">{t('accounts11.notifications')}</h1><p className="text-sm text-muted">{t('accounts11.signInNotifications')}</p><Link to="/auth" state={{ from: location }} className="inline-flex min-h-11 items-center rounded-xl bg-brand px-4 text-sm font-semibold text-on-brand">{t('accounts11.signInContinue')}</Link></Card>
+  return <NotificationsContent key={user.id} />
 }

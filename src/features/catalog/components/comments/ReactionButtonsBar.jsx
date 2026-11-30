@@ -2,40 +2,36 @@ import { useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '@/features/auth/model/authContext'
 import { commentApi } from '../../api/commentApi'
+import { useLocale } from '@/shared/i18n/LocaleProvider'
 
 const REACTION_CONFIG = [
   {
     type: 'like',
     emoji: '👍',
-    label: 'Like',
     activeStyles: 'bg-blue-500/20 text-blue-400 border-blue-500/40 shadow-sm shadow-blue-500/10',
     hoverStyles: 'hover:bg-blue-500/10 hover:text-blue-300',
   },
   {
     type: 'helpful',
     emoji: '💡',
-    label: 'Helpful',
     activeStyles: 'bg-amber-500/20 text-amber-400 border-amber-500/40 shadow-sm shadow-amber-500/10',
     hoverStyles: 'hover:bg-amber-500/10 hover:text-amber-300',
   },
   {
     type: 'agree',
     emoji: '🤝',
-    label: 'Agree',
     activeStyles: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40 shadow-sm shadow-emerald-500/10',
     hoverStyles: 'hover:bg-emerald-500/10 hover:text-emerald-300',
   },
   {
     type: 'need_details',
     emoji: '🔍',
-    label: 'Need Info',
     activeStyles: 'bg-indigo-500/20 text-indigo-400 border-indigo-500/40 shadow-sm shadow-indigo-500/10',
     hoverStyles: 'hover:bg-indigo-500/10 hover:text-indigo-300',
   },
   {
     type: 'good_deal',
     emoji: '🏷️',
-    label: 'Good Deal',
     activeStyles: 'bg-orange-500/20 text-orange-400 border-orange-500/40 shadow-sm shadow-orange-500/10',
     hoverStyles: 'hover:bg-orange-500/10 hover:text-orange-300',
   },
@@ -47,10 +43,12 @@ export function ReactionButtonsBar({
   reactionCounts = {},
   onReactionChange,
 }) {
+  const { t, formatNumber } = useLocale()
   const { isAuthenticated } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [error, setError] = useState(false)
 
   const handleReactionClick = async (reactionType) => {
     if (!isAuthenticated) {
@@ -59,6 +57,7 @@ export function ReactionButtonsBar({
     }
 
     if (isSubmitting) return
+    setError(false)
 
     // Snapshot previous state for rollback
     const prevReaction = userReaction
@@ -89,6 +88,7 @@ export function ReactionButtonsBar({
         onReactionChange?.(res.data.user_reaction, res.data.reaction_counts)
       }
     } catch {
+      setError(true)
       // Rollback on failure
       onReactionChange?.(prevReaction, prevCounts)
     } finally {
@@ -98,7 +98,8 @@ export function ReactionButtonsBar({
 
   return (
     <div className="flex items-center gap-1 flex-wrap min-w-0">
-      {REACTION_CONFIG.map(({ type, emoji, label, activeStyles, hoverStyles }) => {
+      {error && <p role="alert" className="basis-full text-xs text-danger">{t('products11.reactionError')}</p>}
+      {REACTION_CONFIG.map(({ type, emoji, activeStyles, hoverStyles }) => {
         const isActive = userReaction === type
         const count = reactionCounts[type] || 0
 
@@ -107,7 +108,9 @@ export function ReactionButtonsBar({
             key={type}
             type="button"
             onClick={() => handleReactionClick(type)}
-            title={label}
+            title={t(`products11.reaction.${type}`)}
+            aria-label={t(`products11.reaction.${type}`)}
+            aria-pressed={isActive}
             className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border transition-all duration-150 select-none shrink-0 ${
               isActive
                 ? `${activeStyles} scale-105`
@@ -121,7 +124,7 @@ export function ReactionButtonsBar({
                   isActive ? 'bg-white/20 text-white' : 'bg-slate-800 text-slate-300'
                 }`}
               >
-                {count}
+                {formatNumber(count)}
               </span>
             )}
           </button>

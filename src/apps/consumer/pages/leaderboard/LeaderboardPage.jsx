@@ -12,10 +12,11 @@ import { Card } from '@/shared/ui/Card'
 import { Button } from '@/shared/ui/Button'
 import { PageHeader } from '@/shared/patterns/PageHeader'
 import { communityApi } from '@/features/community/api/communityApi'
-import { formatCurrency } from '@/shared/lib/formatCurrency'
+import { useLocale } from '@/shared/i18n/LocaleProvider'
 import { UI_FEATURES } from '@/shared/config/features'
 
 export default function LeaderboardPage() {
+  const { t, formatMoney: formatCurrency, formatNumber } = useLocale()
   const [activeTab, setActiveTab] = useState('curators') // 'sellers' | 'curators' | 'organizers'
   const [data, setData] = useState([])
   const [isLoading, setIsLoading] = useState(true)
@@ -51,8 +52,8 @@ export default function LeaderboardPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6 pb-16">
       <PageHeader
-        title="Community Champions"
-        subtitle="Discover product recommenders and community members helping friends find their next pick."
+        title={t('accounts11.leadersTitle')}
+        subtitle={t('accounts11.leadersSubtitle')}
       />
 
       {/* Tabs */}
@@ -67,7 +68,7 @@ export default function LeaderboardPage() {
           }`}
         >
           <Store size={14} />
-          <span>Top Community Sellers</span>
+          <span>{t('accounts11.topSellers')}</span>
         </button>}
         <button
           type="button"
@@ -79,7 +80,7 @@ export default function LeaderboardPage() {
           }`}
         >
           <Sparkles size={14} />
-          <span>Top Recommenders</span>
+          <span>{t('accounts11.topRecommenders')}</span>
         </button>
         <button
           type="button"
@@ -91,21 +92,21 @@ export default function LeaderboardPage() {
           }`}
         >
           <Flame size={14} />
-          <span>Drop Champions</span>
+          <span>{t('accounts11.dropChampions')}</span>
         </button>
       </div>
 
       {isLoading ? (
         <div className="py-20 text-center text-xs text-slate-400">
           <div className="size-6 mx-auto border-2 border-brand border-t-transparent rounded-full animate-spin mb-2" />
-          <span>Calculating verified achievements...</span>
+          <span>{t('accounts11.loadingLeaders')}</span>
         </div>
       ) : data.length === 0 ? (
         <Card className="p-8 text-center bg-slate-900 border-slate-800 text-white space-y-2">
           <Trophy size={36} className="mx-auto text-slate-600" />
-          <h3 className="text-sm font-bold">No entries in this period</h3>
+          <h3 className="text-sm font-bold">{t('accounts11.noLeaders')}</h3>
           <p className="text-xs text-slate-400">
-            Share helpful product picks and recommendations with your friends.
+            {t('accounts11.shareHelpfulPicks')}
           </p>
         </Card>
       ) : (
@@ -134,13 +135,13 @@ export default function LeaderboardPage() {
                         : 'bg-slate-800 text-slate-400'
                     }`}
                   >
-                    {rank === 1 ? <Crown size={18} /> : rank}
+                    {rank === 1 ? <Crown size={18} /> : formatNumber(rank)}
                   </div>
 
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <h4 className="font-bold text-sm text-white truncate">
-                        {entry.name || entry.user?.name || 'Community Member'}
+                        {entry.name || entry.user?.name || t('accounts11.communityMember')}
                       </h4>
                       {UI_FEATURES.personalStores && entry.shop_name && (
                         <span className="text-xs text-brand font-semibold">
@@ -151,25 +152,25 @@ export default function LeaderboardPage() {
                     <p className="text-xs text-slate-400">
                       {UI_FEATURES.personalStores && activeTab === 'sellers' && (
                         <span>
-                          {entry.sales_count ?? entry.total_orders ?? 0} store sales ·{' '}
+                          {t('accounts11.storeSales', { count: entry.sales_count ?? entry.total_orders ?? 0 })} ·{' '}
                           <strong className="text-emerald-400 font-mono">
-                            {formatCurrency(entry.total_earnings || 0)} earned
+                            {t('accounts11.earnedAmount', { amount: formatCurrency(entry.total_earnings || 0) })}
                           </strong>
                         </span>
                       )}
                       {activeTab === 'curators' && (
                         <span>
-                          {entry.referral_count ?? entry.units_sold ?? 0} recommendations ·{' '}
+                          {t('accounts11.recommendationCount', { count: entry.referral_count ?? entry.units_sold ?? 0 })} ·{' '}
                           <strong className="text-emerald-400 font-mono">
-                            {formatCurrency(entry.total_commissions || 0)} profit earned
+                            {t('accounts11.earnedAmount', { amount: formatCurrency(entry.total_commissions || 0) })}
                           </strong>
                         </span>
                       )}
                       {activeTab === 'organizers' && (
                         <span>
-                          {entry.successful_drops ?? 0} successful drops ·{' '}
+                          {t('accounts11.successfulDrops', { count: entry.successful_drops ?? 0 })} ·{' '}
                           <strong className="text-orange-400 font-mono">
-                            {entry.total_buyers_mobilized ?? 0} buyers mobilized
+                            {t('accounts11.buyersMobilized', { count: entry.total_buyers_mobilized ?? 0 })}
                           </strong>
                         </span>
                       )}
@@ -180,7 +181,7 @@ export default function LeaderboardPage() {
                 {UI_FEATURES.personalStores && entry.shop_slug && (
                   <Link to={`/shop/${entry.shop_slug}`} className="shrink-0">
                     <Button variant="secondary" size="sm" className="gap-1 text-xs border-slate-700 bg-slate-800">
-                      <span>Visit Store</span>
+                      <span>{t('accounts11.visitStore')}</span>
                       <ArrowRight size={13} />
                     </Button>
                   </Link>

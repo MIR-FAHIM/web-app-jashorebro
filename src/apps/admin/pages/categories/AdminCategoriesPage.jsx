@@ -204,7 +204,7 @@ export default function AdminCategoriesPage() {
             </h1>
           </div>
           <p className="text-xs text-slate-400 mt-1">
-            Organize parent departments and subcategories across the JashoreBro catalog with full hierarchy control.
+            Organize parent departments and subcategories across the AddaBuy catalog with full hierarchy control.
           </p>
         </div>
 

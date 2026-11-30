@@ -13,7 +13,7 @@ function PageFallback() {
   return (
     <div className="w-full min-h-[50vh] flex flex-col items-center justify-center">
       <div className="w-8 h-8 border-3 border-[var(--color-brand)] border-t-transparent rounded-full animate-spin" />
-      <span role="status" className="text-xs text-muted font-medium mt-3">{pathname.startsWith('/admin') ? 'Loading JashoreBro…' : t('common.loading')}</span>
+      <span role="status" className="text-xs text-muted font-medium mt-3">{pathname.startsWith('/admin') ? 'Loading AddaBuy…' : t('common.loading')}</span>
     </div>
   )
 }

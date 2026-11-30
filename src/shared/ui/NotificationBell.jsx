@@ -18,6 +18,9 @@ import {
 import { notificationsApi } from '@/shared/api/notificationsApi'
 import { useAuth } from '@/features/auth/model/authContext'
 import { cn } from '@/shared/lib/cn'
+import { useLocale } from '@/shared/i18n/LocaleProvider'
+import english from '@/shared/i18n/locales/accounts11.en'
+import { localizedNotification } from '@/shared/i18n/notifications'
 
 function formatNotificationTime(utcString) {
   if (!utcString) return ''
@@ -41,13 +44,17 @@ function formatNotificationTime(utcString) {
   }
 }
 
-export function NotificationBell({
+function NotificationBellContent({
   context = 'customer',
   viewAllUrl = '/notifications',
   theme = 'light',
   className,
   getAccessibleLabel,
 }) {
+  const locale = useLocale()
+  const consumer = context === 'customer'
+  const t = consumer ? locale.t : (key, values = {}) => (english[key] || key).replace(/\{(\w+)\}/g, (match, name) => values[name] == null ? match : String(values[name]))
+  const number = consumer ? locale.formatNumber : (value) => new Intl.NumberFormat('en-BD').format(value)
   const { user } = useAuth()
   const navigate = useNavigate()
   const [isOpen, setIsOpen] = useState(false)
@@ -215,8 +222,8 @@ export function NotificationBell({
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        aria-label={getAccessibleLabel?.(unreadCount) || `Notifications, ${unreadCount} unread`}
-        title={getAccessibleLabel?.(unreadCount) || `Notifications (${unreadCount} unread)`}
+        aria-label={getAccessibleLabel?.(unreadCount) || t('accounts11.notificationsLabel', { count: unreadCount })}
+        title={getAccessibleLabel?.(unreadCount) || t('accounts11.notificationsLabel', { count: unreadCount })}
         className={cn(
           'relative flex size-11 items-center justify-center rounded-xl transition-colors cursor-pointer',
           isDark
@@ -229,7 +236,7 @@ export function NotificationBell({
 
         {unreadCount > 0 && (
           <span className="absolute right-1 top-1 flex min-w-4.5 h-4.5 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-on-brand shadow-sm animate-pulse">
-            {unreadCount > 99 ? '99+' : unreadCount}
+            {unreadCount > 99 ? `${number(99)}+` : number(unreadCount)}
           </span>
         )}
       </button>
@@ -238,7 +245,7 @@ export function NotificationBell({
       {isOpen && (
         <div
           role="region"
-          aria-label="Notifications Panel"
+          aria-label={t('accounts11.notificationsPanel')}
           className={cn(
             'absolute right-0 top-full mt-2 z-50 w-80 sm:w-96 rounded-2xl border shadow-2xl backdrop-blur-xl animate-in fade-in zoom-in-95 duration-150',
             isDark
@@ -255,11 +262,11 @@ export function NotificationBell({
           >
             <div className="flex items-center gap-2">
               <h2 className="text-xs font-bold uppercase tracking-wider">
-                Notifications
+                {t('accounts11.notifications')}
               </h2>
               {unreadCount > 0 && (
                 <span className="rounded-full bg-brand/15 px-2 py-0.5 text-[10px] font-bold text-brand">
-                  {unreadCount} new
+                  {t('accounts11.newCount', { count: consumer ? number(unreadCount) : unreadCount })}
                 </span>
               )}
             </div>
@@ -275,10 +282,10 @@ export function NotificationBell({
                       ? 'text-orange-400 hover:text-orange-300'
                       : 'text-brand hover:text-brand-dark'
                   )}
-                  title="Mark all as read"
+                  title={t('accounts11.markAllRead')}
                 >
                   <Check size={12} />
-                  <span>Mark all read</span>
+                  <span>{t('accounts11.markAllRead')}</span>
                 </button>
               )}
             </div>
@@ -305,7 +312,7 @@ export function NotificationBell({
                     : 'text-muted hover:text-ink'
               )}
             >
-              All
+              {t('accounts11.all')}
             </button>
             <button
               type="button"
@@ -321,7 +328,7 @@ export function NotificationBell({
                     : 'text-muted hover:text-ink'
               )}
             >
-              Unread
+              {t('accounts11.unread')}
             </button>
           </div>
 
@@ -330,21 +337,22 @@ export function NotificationBell({
             {loading && notifications.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-10 text-muted">
                 <RefreshCw size={18} className="animate-spin text-brand mb-2" />
-                <span className="text-xs">Loading notifications...</span>
+                <span className="text-xs">{t('accounts11.loadingNotifications')}</span>
               </div>
             ) : notifications.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-10 text-muted px-4 text-center">
                 <Inbox size={28} className="stroke-1 text-slate-500 mb-2" />
-                <p className="text-xs font-semibold text-slate-300">No notifications</p>
+                <p className="text-xs font-semibold text-slate-300">{t('accounts11.noNotifications')}</p>
                 <p className="text-[11px] text-muted mt-0.5">
                   {filter === 'unread'
-                    ? "You're all caught up! No unread alerts."
-                    : 'No business activity recorded yet.'}
+                    ? t('accounts11.noUnreadAlerts')
+                    : t('accounts11.noActivityYet')}
                 </p>
               </div>
             ) : (
               notifications.map((item) => {
                 const isUnread = !item.read_at
+                const text = consumer ? localizedNotification(item, locale) : item
                 return (
                   <div
                     key={item.id}
@@ -379,7 +387,7 @@ export function NotificationBell({
                             isUnread ? 'font-bold text-white' : 'font-medium text-slate-300'
                           )}
                         >
-                          {item.title}
+                          {text.title}
                         </p>
                         {isUnread && (
                           <span className="size-2 rounded-full bg-brand shrink-0" />
@@ -392,12 +400,12 @@ export function NotificationBell({
                           isDark ? 'text-slate-400' : 'text-muted'
                         )}
                       >
-                        {item.message}
+                        {text.message}
                       </p>
 
                       <div className="mt-1 flex items-center gap-1.5 text-[10px] text-slate-500">
                         <Clock size={10} />
-                        <span>{formatNotificationTime(item.created_at)}</span>
+                        <span>{consumer ? locale.formatRelativeTime(item.created_at) : formatNotificationTime(item.created_at)}</span>
                       </div>
                     </div>
                   </div>
@@ -423,7 +431,7 @@ export function NotificationBell({
                   : 'text-ink hover:bg-elevated'
               )}
             >
-              <span>View All Notifications</span>
+              <span>{t('accounts11.viewAllNotifications')}</span>
               <ChevronRight size={13} />
             </Link>
           </div>
@@ -431,4 +439,9 @@ export function NotificationBell({
       )}
     </div>
   )
+}
+
+export function NotificationBell(props) {
+  const { user } = useAuth()
+  return <NotificationBellContent key={`${user?.id || 'guest'}-${props.context || 'customer'}`} {...props} />
 }

@@ -210,6 +210,8 @@ async function toggleJoinDrop(id, isInterested) {
 // Feed
 async function getCommunityFeed(params = {}) {
   const query = new URLSearchParams()
+  if (params.content_type) query.append('content_type', params.content_type)
+  if (params.include_shops !== undefined) query.append('include_shops', params.include_shops ? '1' : '0')
   if (params.tab) query.append('tab', params.tab)
   if (params.filter) query.append('filter', params.filter)
   if (params.category && params.category !== 'all') query.append('category', params.category)

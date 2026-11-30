@@ -137,7 +137,7 @@ export default function PublicShopPage() {
         </p>
         <Link to="/explore" className="inline-flex min-h-11 items-center justify-center">
           <Button variant="secondary" size="sm">
-            Explore JashoreBro Catalog
+            Explore AddaBuy Catalog
           </Button>
         </Link>
       </Card>
@@ -159,7 +159,7 @@ export default function PublicShopPage() {
             <div className="flex items-end gap-4">
               <div className="size-24 sm:size-28 rounded-2xl border-4 border-slate-900 bg-slate-800 overflow-hidden shadow-2xl flex items-center justify-center text-2xl font-black text-white shrink-0">
                 {shop.logo_url ? (
-                  <img src={shop.logo_url} alt={shop.name} className="size-full object-cover" />
+                  <img src={resolveImageUrl(shop.logo_url)} alt={shop.name} className="size-full object-cover" />
                 ) : (
                   <span>{shop.name.charAt(0).toUpperCase()}</span>
                 )}
@@ -225,16 +225,16 @@ export default function PublicShopPage() {
             </p>
           )}
 
-          {/* JashoreBro Fulfillment Guarantee Bar */}
+          {/* AddaBuy Fulfillment Guarantee Bar */}
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-950/80 p-3.5 text-xs text-slate-300">
             <div className="flex items-center gap-2.5">
               <span className="flex size-7 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
                 <Truck size={14} />
               </span>
               <div>
-                <p className="font-bold text-white text-[12px]">Direct JashoreBro Fulfillment Guarantee</p>
+                <p className="font-bold text-white text-[12px]">Direct AddaBuy Fulfillment Guarantee</p>
                 <p className="text-[11px] text-slate-400">
-                  Every order is packed, quality-inspected, and shipped directly by JashoreBro central logistics.
+                  Every order is packed, quality-inspected, and shipped directly by AddaBuy central logistics.
                 </p>
               </div>
             </div>

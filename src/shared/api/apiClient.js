@@ -1,6 +1,6 @@
 import { ApiError } from './errors'
 
-const rawBase = import.meta.env.VITE_API_BASE_URL || 'https://backend.jashorebro.com/api'
+const rawBase = import.meta.env.VITE_API_BASE_URL || 'https://backend.addabuy.com/api'
 const BASE_URL = rawBase.replace(/\/+$/, '')
 
 function resolveUrl(endpoint) {

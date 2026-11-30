@@ -3,16 +3,13 @@ import { AlertCircle, Flag, Check, ShieldAlert } from 'lucide-react'
 import { Dialog } from '@/shared/ui/Dialog'
 import { Button } from '@/shared/ui/Button'
 import { commentApi } from '../../api/commentApi'
+import { useLocale } from '@/shared/i18n/LocaleProvider'
+import { translateApiError } from '@/shared/i18n/errors'
 
-const REASONS = [
-  { id: 'spam', label: 'Spam or Commercial Promotion', desc: 'Repetitive advertising, links, or bot content' },
-  { id: 'abuse', label: 'Abuse or Harassment', desc: 'Disrespectful language, threats, or hate speech' },
-  { id: 'misleading', label: 'Misleading Information', desc: 'False claims about ingredients, origins, or prices' },
-  { id: 'off_topic', label: 'Off-Topic Content', desc: 'Unrelated to this product or artisan offering' },
-  { id: 'other', label: 'Other Guideline Violation', desc: 'Other concerns needing moderation review' },
-]
+const REASONS = ['spam', 'abuse', 'misleading', 'off_topic', 'other'].map((id) => ({ id }))
 
 export function ReportCommentModal({ isOpen, onClose, comment, onReported }) {
+  const { t } = useLocale()
   const [selectedReason, setSelectedReason] = useState('spam')
   const [description, setDescription] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -39,7 +36,7 @@ export function ReportCommentModal({ isOpen, onClose, comment, onReported }) {
         onClose()
       }, 1500)
     } catch (err) {
-      setError(err.message || 'Failed to submit report. Please try again.')
+      setError(err)
     } finally {
       setIsSubmitting(false)
     }
@@ -56,8 +53,9 @@ export function ReportCommentModal({ isOpen, onClose, comment, onReported }) {
     <Dialog
       isOpen={isOpen}
       onClose={handleClose}
-      title="Report Comment"
-      description="Help maintain a helpful and authentic discussion space for the Jashore community."
+      title={t('products11.reportTitle')}
+      closeLabel={t('products11.closeDialog')}
+      description={t('products11.reportDescription')}
       className="max-w-md"
     >
       {isSuccess ? (
@@ -65,9 +63,9 @@ export function ReportCommentModal({ isOpen, onClose, comment, onReported }) {
           <div className="size-12 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 flex items-center justify-center mx-auto">
             <Check size={24} />
           </div>
-          <h4 className="font-bold text-white text-sm">Thank You for Your Report</h4>
+          <h4 className="font-bold text-white text-sm">{t('products11.reportThanks')}</h4>
           <p className="text-xs text-slate-400">
-            Our moderation team will review this comment against community standards.
+            {t('products11.reportReview')}
           </p>
         </div>
       ) : (
@@ -75,19 +73,19 @@ export function ReportCommentModal({ isOpen, onClose, comment, onReported }) {
           {error && (
             <div className="p-3 rounded-xl bg-red-950/80 border border-red-500/40 text-red-200 flex items-center gap-2">
               <AlertCircle size={15} className="shrink-0 text-red-400" />
-              <span>{error}</span>
+              <span>{translateApiError(error, t, 'products11.reportError')}</span>
             </div>
           )}
 
           {/* Comment Preview Quote */}
           <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 text-slate-300">
-            <p className="text-[11px] font-bold text-slate-400 mb-1">Reported Comment by @{comment.user?.username}:</p>
+            <p className="text-[11px] font-bold text-slate-400 mb-1">{t('products11.reportPreview', { name: comment.user?.username || '' })}</p>
             <p className="italic text-slate-300 line-clamp-2">"{comment.content}"</p>
           </div>
 
           {/* Reason Selection */}
           <div className="space-y-2">
-            <label className="block font-bold text-slate-200">Select Reason</label>
+            <label className="block font-bold text-slate-200">{t('products11.selectReason')}</label>
             <div className="space-y-1.5">
               {REASONS.map((r) => (
                 <label
@@ -107,8 +105,8 @@ export function ReportCommentModal({ isOpen, onClose, comment, onReported }) {
                     className="mt-0.5 text-orange-500 focus:ring-0"
                   />
                   <div>
-                    <p className="font-semibold text-xs text-slate-200">{r.label}</p>
-                    <p className="text-[11px] text-slate-500">{r.desc}</p>
+                    <p className="font-semibold text-xs text-slate-200">{t(`products11.report.${r.id}`)}</p>
+                    <p className="text-[11px] text-slate-500">{t(`products11.reportDesc.${r.id}`)}</p>
                   </div>
                 </label>
               ))}
@@ -117,12 +115,13 @@ export function ReportCommentModal({ isOpen, onClose, comment, onReported }) {
 
           {/* Optional Details */}
           <div>
-            <label className="block font-bold text-slate-300 mb-1">Additional Context (Optional)</label>
+            <label className="block font-bold text-slate-300 mb-1">{t('products11.reportDetails')}</label>
             <textarea
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Provide more details if helpful for our moderators..."
+              placeholder={t('products11.reportPlaceholder')}
+              aria-label={t('products11.reportDetails')}
               className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white placeholder:text-slate-600 focus:outline-none focus:border-orange-500 resize-none text-xs"
             />
           </div>
@@ -137,7 +136,7 @@ export function ReportCommentModal({ isOpen, onClose, comment, onReported }) {
               disabled={isSubmitting}
               className="text-slate-400 hover:text-white"
             >
-              Cancel
+              {t('products11.cancel')}
             </Button>
             <Button
               type="submit"
@@ -146,7 +145,7 @@ export function ReportCommentModal({ isOpen, onClose, comment, onReported }) {
               className="bg-red-600 hover:bg-red-500 text-white font-bold flex items-center gap-1.5"
             >
               <Flag size={14} />
-              <span>{isSubmitting ? 'Submitting...' : 'Submit Report'}</span>
+              <span>{t(isSubmitting ? 'products11.submitting' : 'products11.submitReport')}</span>
             </Button>
           </div>
         </form>

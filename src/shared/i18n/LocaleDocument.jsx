@@ -10,7 +10,7 @@ export function LocaleDocument() {
     const admin = path === '/admin' || path.startsWith('/admin/')
     document.documentElement.lang = admin ? 'en' : locale
     document.documentElement.dir = 'ltr'
-    document.title = admin ? 'JashoreBro — Admin' : t('brand.title')
+    document.title = admin ? 'AddaBuy — Admin' : t('brand.title')
   }, [locale, pathname, t])
   return null
 }

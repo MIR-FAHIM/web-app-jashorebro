@@ -4,11 +4,13 @@ import { Sparkles, ArrowRight, BookmarkPlus, Users, ShoppingBag } from 'lucide-r
 import { ModalFrame } from '@/shared/ui/ModalFrame'
 import { Button } from '@/shared/ui/Button'
 import { useAuth } from '@/features/auth/model/authContext'
+import { useLocale } from '@/shared/i18n/LocaleProvider'
 
 const PENDING_KEY = 'jb_login_welcome_pending'
 const DISMISSED_KEY = 'jb_login_welcome_dismissed'
 
 export function LoginWelcomeModal() {
+  const { t } = useLocale()
   const { isAuthenticated, user } = useAuth()
   const [isOpen, setIsOpen] = useState(false)
   const navigate = useNavigate()
@@ -74,6 +76,7 @@ export function LoginWelcomeModal() {
     <ModalFrame
       isOpen={isOpen}
       onClose={handleDismiss}
+      dialogLabel={t('welcome.heading')}
       className="max-w-lg p-5 sm:p-7 bg-surface border-line"
     >
       <div className="space-y-5">
@@ -81,15 +84,15 @@ export function LoginWelcomeModal() {
         <div className="text-center pt-1">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand/10 border border-brand/25 text-brand text-xs font-semibold tracking-wide uppercase mb-3">
             <Sparkles size={13} className="text-brand animate-pulse" />
-            <span>Picks & Friends</span>
+            <span>{t('welcome.badge')}</span>
           </div>
 
           <h2 className="text-xl sm:text-2xl font-black text-ink tracking-tight leading-snug">
-            বন্ধুত্ব হোক কেনাকাটার নতুন শক্তি! 🛍️🤝
+            {t('welcome.heading')}
           </h2>
 
           <p className="mt-2 text-xs sm:text-sm text-soft leading-relaxed max-w-md mx-auto">
-            JashoreBro-তে পণ্য খুঁজুন, <span className="text-ink font-semibold">My Picks</span>-এ নিজের পছন্দ সাজান আর <span className="text-brand font-semibold">Friends’ Picks</span> থেকে বন্ধুদের রেকমেন্ডেশন দেখুন।
+            {t('welcome.description')}
           </p>
         </div>
 
@@ -103,14 +106,14 @@ export function LoginWelcomeModal() {
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-sm font-bold text-ink">
-                  আপনার পরের পছন্দ খুঁজুন
+                  {t('welcome.productsTitle')}
                 </h3>
                 <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 uppercase tracking-wider">
-                  Product Picks
+                  {t('welcome.productsBadge')}
                 </span>
               </div>
               <p className="text-xs text-soft mt-1 leading-relaxed">
-                নতুন পণ্য দেখুন, বিস্তারিত জানুন আর কমিউনিটির মতামত পড়ে আপনার জন্য সঠিক পণ্য বেছে নিন।
+                {t('welcome.productsDescription')}
               </p>
             </div>
           </div>
@@ -123,14 +126,14 @@ export function LoginWelcomeModal() {
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-sm font-bold text-ink">
-                  নিজের পছন্দ সাজান
+                  {t('welcome.picksTitle')}
                 </h3>
                 <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-orange-500/10 text-orange-400 border border-orange-500/20 uppercase tracking-wider">
-                  My Picks
+                  {t('welcome.picksBadge')}
                 </span>
               </div>
               <p className="text-xs text-soft mt-1 leading-relaxed">
-                পছন্দের পণ্য My Picks-এ রাখুন, কেন ভালো লেগেছে তা লিখুন এবং আপনার পিকস বন্ধুদের সাথে শেয়ার করুন।
+                {t('welcome.picksDescription')}
               </p>
             </div>
           </div>
@@ -143,14 +146,14 @@ export function LoginWelcomeModal() {
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-sm font-bold text-ink">
-                  বন্ধুদের সাথে কানেক্ট থাকুন
+                  {t('welcome.friendsTitle')}
                 </h3>
                 <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-rose-500/10 text-rose-400 border border-rose-500/20 uppercase tracking-wider">
-                  Friends’ Picks
+                  {t('welcome.friendsBadge')}
                 </span>
               </div>
               <p className="text-xs text-soft mt-1 leading-relaxed">
-                ফ্রেন্ডদের পছন্দের পণ্য দেখুন, সাজেস্ট করুন এবং রিয়েল রিভিউ দিয়ে একসাথে স্মার্ট শপিং এক্সপ্লোর করুন।
+                {t('welcome.friendsDescription')}
               </p>
             </div>
           </div>
@@ -159,7 +162,7 @@ export function LoginWelcomeModal() {
         {/* Brand Community Callout */}
         <div className="rounded-2xl bg-gradient-to-r from-orange-500/15 via-amber-500/10 to-orange-500/15 border border-brand/30 p-3.5 text-center shadow-xs">
           <p className="text-xs sm:text-sm font-extrabold text-ink">
-            ✨ JashoreBro — Your Picks. Your Friends. Better Finds.
+            {t('welcome.tagline')}
           </p>
         </div>
 
@@ -171,7 +174,7 @@ export function LoginWelcomeModal() {
             onClick={handleGetStarted}
             className="w-full font-bold shadow-lg shadow-orange-500/20 text-sm sm:text-base gap-2"
           >
-            <span>Explore & Get Started</span>
+            <span>{t('welcome.start')}</span>
             <ArrowRight size={18} />
           </Button>
 
@@ -181,7 +184,7 @@ export function LoginWelcomeModal() {
             onClick={handleDismiss}
             className="w-full text-xs text-muted hover:text-ink font-semibold"
           >
-            <span>Skip for now (পরে দেখব)</span>
+            <span>{t('welcome.skip')}</span>
           </Button>
         </div>
       </div>

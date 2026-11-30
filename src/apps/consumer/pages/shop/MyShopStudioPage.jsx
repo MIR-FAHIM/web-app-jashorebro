@@ -271,7 +271,7 @@ export default function MyShopStudioPage() {
               <li>Pick artisan products from the verified master catalog.</li>
               <li>Set your retail margin within platform bounds.</li>
               <li>Share your store link on WhatsApp, Facebook, or with neighbors.</li>
-              <li>JashoreBro packages, ships, and collects payment automatically.</li>
+              <li>AddaBuy packages, ships, and collects payment automatically.</li>
             </ul>
           </div>
 
@@ -328,7 +328,7 @@ export default function MyShopStudioPage() {
           <div className="flex items-center gap-3.5">
             <div className="size-14 rounded-2xl bg-brand/20 border border-brand/40 flex items-center justify-center text-xl font-black text-brand shrink-0">
               {shop.logo_url ? (
-                <img src={shop.logo_url} alt="" className="size-full rounded-2xl object-cover" />
+                <img src={resolveImageUrl(shop.logo_url)} alt="" className="size-full rounded-2xl object-cover" />
               ) : (
                 shop.name.charAt(0).toUpperCase()
               )}

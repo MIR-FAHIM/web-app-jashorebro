@@ -19,6 +19,7 @@ import { formatCurrency } from '@/shared/lib/formatCurrency'
 import { adminCatalogApi } from '../../api/adminCatalogApi'
 import { ProductFormModal } from './ProductFormModal'
 import { AttributesManagerModal } from './AttributesManagerModal'
+import { resolveImageUrl } from '@/shared/lib/mediaUrl'
 import { ResellerBrainCatalogTab } from './ResellerBrainCatalogTab'
 
 const RB_SYNC_LABEL = {
@@ -228,7 +229,7 @@ export default function CatalogPage() {
                     <div className="flex items-center gap-3">
                       {item.primary_image?.image_url && (
                         <img
-                          src={item.primary_image.image_url}
+                          src={resolveImageUrl(item.primary_image.image_url)}
                           alt=""
                           className="size-10 rounded-lg object-cover bg-slate-800 border border-slate-700 shrink-0"
                         />

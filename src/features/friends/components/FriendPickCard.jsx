@@ -2,14 +2,16 @@ import { Bookmark, Check, ChevronRight } from 'lucide-react'
 import { Avatar } from '@/shared/ui/Avatar'
 import { cn } from '@/shared/lib/cn'
 import { resolveImageUrl } from '@/shared/lib/mediaUrl'
+import { useLocale } from '@/shared/i18n/LocaleProvider'
 
 export function FriendPickCard({ friend, isSelected = false, onSelect }) {
-  const name = friend.name || friend.username || 'Your friend'
+  const { t } = useLocale()
+  const name = friend.name || friend.username || t('accounts11.yourFriend')
   const count = friend.picks_count
   const hasCount = count !== null && count !== undefined && count !== '' && Number.isFinite(Number(count))
   const picksLabel = hasCount
-    ? `${Number(count).toLocaleString('en-BD')} ${Number(count) === 1 ? 'pick' : 'picks'}`
-    : 'View picks'
+    ? t('accounts11.pickCount', { count: Number(count) })
+    : t('accounts11.viewPicks')
 
   return (
     <button

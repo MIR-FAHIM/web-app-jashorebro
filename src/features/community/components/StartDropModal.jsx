@@ -5,10 +5,12 @@ import { Button } from '@/shared/ui/Button'
 import { Input } from '@/shared/ui/Input'
 import { Badge } from '@/shared/ui/Badge'
 import { communityApi } from '../api/communityApi'
-import { formatCurrency } from '@/shared/lib/formatCurrency'
+import { useLocale } from '@/shared/i18n/LocaleProvider'
+import { translateApiError } from '@/shared/i18n/errors'
 import { Flame, Users, Clock, Sparkles, CheckCircle, ArrowRight } from 'lucide-react'
 
 export function StartDropModal({ isOpen, onClose, product, onDropCreated }) {
+  const { t, formatMoney } = useLocale()
   const navigate = useNavigate()
   const basePrice = Number(product?.base_price || 0)
   const minAllowedPrice = Number(product?.supplier_allocation_price || 1)
@@ -16,7 +18,7 @@ export function StartDropModal({ isOpen, onClose, product, onDropCreated }) {
     ? Number(product.supplier_allocation_price)
     : Math.max(1, basePrice > 100 ? basePrice - 100 : basePrice - 10)
 
-  const [title, setTitle] = useState(product ? `${product.title} Community Drop` : '')
+  const [title, setTitle] = useState(product ? t('products11.startDefaultTitle', { title: product.title }) : '')
   const [targetParticipants, setTargetParticipants] = useState(5)
   const [groupPrice, setGroupPrice] = useState(defaultDiscountPrice)
   const [durationHours, setDurationHours] = useState(48)
@@ -28,6 +30,8 @@ export function StartDropModal({ isOpen, onClose, product, onDropCreated }) {
 
   const handleCreate = async (e) => {
     e.preventDefault()
+    if (!title.trim()) { setError('products11.startTitleError'); return }
+    if (!Number.isFinite(Number(groupPrice)) || Number(groupPrice) < 1 || Number(groupPrice) > basePrice) { setError('products11.startPriceError'); return }
     setIsSubmitting(true)
     setError('')
 
@@ -43,7 +47,7 @@ export function StartDropModal({ isOpen, onClose, product, onDropCreated }) {
       setCreatedCampaign(campaign)
       if (onDropCreated) onDropCreated(campaign)
     } catch (err) {
-      setError(err.message || 'Failed to start community drop.')
+      setError(err)
     } finally {
       setIsSubmitting(false)
     }
@@ -59,11 +63,12 @@ export function StartDropModal({ isOpen, onClose, product, onDropCreated }) {
     <Dialog
       isOpen={isOpen}
       onClose={handleModalClose}
-      title={createdCampaign ? 'Community Drop Launched!' : 'Start a Community Volume Drop'}
+      title={t(createdCampaign ? 'products11.startCreatedTitle' : 'products11.startTitle')}
+      closeLabel={t('products11.closeDialog')}
       description={
         createdCampaign
-          ? 'Your drop is now active and ready for group buyers.'
-          : 'Mobilize your network to unlock special wholesale pricing together.'
+          ? t('products11.startCreatedDescription')
+          : t('products11.startDescription')
       }
     >
       {createdCampaign ? (
@@ -74,8 +79,7 @@ export function StartDropModal({ isOpen, onClose, product, onDropCreated }) {
             </div>
             <h4 className="mt-2 text-sm font-bold text-white">{createdCampaign.title}</h4>
             <p className="mt-1 text-xs text-slate-300">
-              Target: <strong className="text-white">{createdCampaign.target_participants} buyers</strong> at{' '}
-              <strong className="text-orange-400">{formatCurrency(createdCampaign.group_price)}</strong>!
+              {t('products11.startTargetPrice', { count: Number(createdCampaign.target_participants), price: formatMoney(createdCampaign.group_price) })}
             </p>
           </div>
 
@@ -87,7 +91,7 @@ export function StartDropModal({ isOpen, onClose, product, onDropCreated }) {
               onClick={handleModalClose}
               className="flex-1"
             >
-              Done
+              {t('products11.done')}
             </Button>
             <Button
               type="button"
@@ -100,37 +104,37 @@ export function StartDropModal({ isOpen, onClose, product, onDropCreated }) {
               className="flex-1 gap-1.5 font-bold"
             >
               <Flame size={14} />
-              <span>View Active Drop</span>
+              <span>{t('products11.viewDrop')}</span>
             </Button>
           </div>
         </div>
       ) : (
-        <form onSubmit={handleCreate} className="space-y-4">
+        <form noValidate onSubmit={handleCreate} className="space-y-4">
           {error && (
             <div className="rounded-xl border border-red-500/30 bg-red-950/50 p-3 text-xs text-red-300">
-              {error}
+              {typeof error === 'string' ? t(error) : translateApiError(error, t, 'products11.startError')}
             </div>
           )}
 
           <div className="rounded-2xl border border-orange-500/30 bg-orange-500/10 p-3.5 text-xs text-slate-300 space-y-1">
             <p className="font-bold text-white flex items-center gap-1.5">
               <Flame size={15} className="text-orange-400" />
-              <span>Unlock volume savings for your friends & community</span>
+              <span>{t('products11.startInfoTitle')}</span>
             </p>
             <p className="text-[11px] text-slate-400 leading-relaxed">
-              When the required number of buyers join your drop, everyone gets the discounted price.
-              As the community organizer, you earn organizer income on fulfilled group orders.
+              {t('products11.startInfo')}
             </p>
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-semibold text-slate-300">Campaign Title *</label>
+            <label className="text-xs font-semibold text-slate-300">{t('products11.campaignTitle')} *</label>
             <Input
               type="text"
+              aria-label={t('products11.campaignTitle')}
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Neighborhood Weekend Deal"
+              placeholder={t('products11.campaignTitleExample')}
             />
           </div>
 
@@ -138,46 +142,49 @@ export function StartDropModal({ isOpen, onClose, product, onDropCreated }) {
             <div className="space-y-1">
               <label className="text-xs font-semibold text-slate-300 flex items-center gap-1">
                 <Users size={12} className="text-slate-400" />
-                <span>Target Buyers</span>
+                <span>{t('products11.targetBuyers')}</span>
               </label>
               <select
+                aria-label={t('products11.targetBuyers')}
                 value={targetParticipants}
                 onChange={(e) => setTargetParticipants(Number(e.target.value))}
                 className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-bold text-white focus:border-brand focus:outline-none"
               >
-                <option value={3}>3 buyers (Quick sprint)</option>
-                <option value={5}>5 buyers (Recommended)</option>
-                <option value={10}>10 buyers (Community goal)</option>
-                <option value={20}>20 buyers (Bulk mega drop)</option>
+                <option value={3}>{t('products11.buyerOption', { count: 3 })}</option>
+                <option value={5}>{t('products11.buyerOption', { count: 5 })}</option>
+                <option value={10}>{t('products11.buyerOption', { count: 10 })}</option>
+                <option value={20}>{t('products11.buyerOption', { count: 20 })}</option>
               </select>
             </div>
 
             <div className="space-y-1">
               <label className="text-xs font-semibold text-slate-300 flex items-center gap-1">
                 <Clock size={12} className="text-slate-400" />
-                <span>Duration</span>
+                <span>{t('products11.duration')}</span>
               </label>
               <select
+                aria-label={t('products11.duration')}
                 value={durationHours}
                 onChange={(e) => setDurationHours(Number(e.target.value))}
                 className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-bold text-white focus:border-brand focus:outline-none"
               >
-                <option value={24}>24 Hours</option>
-                <option value={48}>48 Hours (2 Days)</option>
-                <option value={72}>72 Hours (3 Days)</option>
+                <option value={24}>{t('products11.hours', { count: 24 })}</option>
+                <option value={48}>{t('products11.hours', { count: 48 })}</option>
+                <option value={72}>{t('products11.hours', { count: 72 })}</option>
               </select>
             </div>
           </div>
 
           <div className="space-y-1.5">
             <div className="flex justify-between items-center text-xs">
-              <label className="font-semibold text-slate-300">Discounted Drop Price / Unit</label>
-              <span className="text-[11px] text-slate-400">Retail: {formatCurrency(basePrice)}</span>
+              <label className="font-semibold text-slate-300">{t('products11.discountPrice')}</label>
+              <span className="text-[11px] text-slate-400">{t('products11.retailPrice', { price: formatMoney(basePrice) })}</span>
             </div>
             <div className="relative">
               <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">৳</span>
               <input
                 type="number"
+                aria-label={t('products11.discountPrice')}
                 min={1}
                 max={basePrice}
                 value={groupPrice}
@@ -186,13 +193,13 @@ export function StartDropModal({ isOpen, onClose, product, onDropCreated }) {
               />
             </div>
             <p className="text-[11px] text-emerald-400 font-medium">
-              Buyers save {formatCurrency(Math.max(0, basePrice - Number(groupPrice)))} per unit!
+              {t('products11.potentialSavingUnit', { amount: formatMoney(Math.max(0, basePrice - Number(groupPrice))) })}
             </p>
           </div>
 
           <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
             <Button type="button" variant="secondary" size="sm" onClick={handleModalClose}>
-              Cancel
+              {t('products11.cancel')}
             </Button>
             <Button
               type="submit"
@@ -202,7 +209,7 @@ export function StartDropModal({ isOpen, onClose, product, onDropCreated }) {
               className="gap-1.5 font-bold"
             >
               <Flame size={14} />
-              <span>{isSubmitting ? 'Launching...' : 'Launch Community Drop'}</span>
+              <span>{t(isSubmitting ? 'products11.launching' : 'products11.launchDrop')}</span>
             </Button>
           </div>
         </form>

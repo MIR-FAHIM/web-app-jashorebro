@@ -5,6 +5,7 @@ import { Dialog } from '@/shared/ui/Dialog'
 import { Button } from '@/shared/ui/Button'
 import { useAuth } from '@/features/auth/model/authContext'
 import { useLocale } from '@/shared/i18n/LocaleProvider'
+import { translateApiError } from '@/shared/i18n/errors'
 import { getProductImageUrl } from '@/shared/lib/mediaUrl'
 import { getRecommendationPath } from '@/features/referrals/model/referralAttribution'
 import { communityApi } from '../api/communityApi'
@@ -78,7 +79,7 @@ function SaveToPicksDialog({ isOpen, onClose, product, onSaved }) {
       setSavedPick({ ...pick, is_public: pick?.is_public == null ? isPublic : isTrue(pick.is_public) })
       onSaved?.(pick)
     } catch (failure) {
-      if (request.current === requestId && latest.current.isOpen) setError(failure.message || t('pickSave.error'))
+      if (request.current === requestId && latest.current.isOpen) setError(failure)
     } finally {
       if (request.current === requestId) {
         submitting.current = false
@@ -127,7 +128,7 @@ function SaveToPicksDialog({ isOpen, onClose, product, onSaved }) {
         <div className="space-y-4"><p className="text-sm text-soft">{t('pickSave.alreadySaved')}</p><Link to="/my-picks" onClick={onClose} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand px-4 text-sm font-medium text-on-brand">{t('pickSave.manage')}</Link></div>
       ) : (
         <form onSubmit={handleSave} className="min-w-0 space-y-5">
-          {error && <p role="alert" className="rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm text-danger">{error}</p>}
+          {error && <p role="alert" className="rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm text-danger">{translateApiError(error, t, 'pickSave.error')}</p>}
           <div className="flex min-w-0 items-center gap-3 rounded-xl border border-line p-3">
             {image && failedImage !== image ? <img src={image} alt="" onError={() => setFailedImage(image)} className="size-14 shrink-0 rounded-lg bg-canvas object-contain" /> : <span className="flex size-14 shrink-0 items-center justify-center rounded-lg bg-canvas text-muted" aria-label={t('pickSave.noImage')}><ImageOff size={22} aria-hidden="true" /></span>}
             <div className="min-w-0"><p className="break-words text-sm font-semibold text-ink [overflow-wrap:anywhere]">{product.title}</p><p className="mt-1 text-xs text-muted">{displayedPrice ? t('pickSave.catalogPrice', { price: displayedPrice }) : t('pickSave.priceUnavailable')}</p></div>

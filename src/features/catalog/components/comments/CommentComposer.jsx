@@ -15,13 +15,12 @@ import {
 import { Button } from '@/shared/ui/Button'
 import { useAuth } from '@/features/auth/model/authContext'
 import { commentApi } from '../../api/commentApi'
+import { useLocale } from '@/shared/i18n/LocaleProvider'
+import { translateApiError } from '@/shared/i18n/errors'
 
 const COMMENT_TYPES = [
-  { id: 'general', label: 'Discussion', icon: MessageSquare, placeholder: 'Share your thoughts, tips, or experiences with this product...' },
-  { id: 'experience', label: 'Real Experience', icon: Sparkles, placeholder: 'How did this product perform for you? Describe taste, quality, freshness, or durability...' },
-  { id: 'question', label: 'Ask Question', icon: HelpCircle, placeholder: 'Ask the community or seller about ingredients, batch date, shelf life, or usage...' },
-  { id: 'deal', label: 'Price / Deal', icon: Tag, placeholder: 'Suggest a fair price point or group-deal target for this item...' },
-  { id: 'alternative', label: 'Alternative', icon: Repeat, placeholder: 'Know an alternative artisan choice? Share what makes it a good substitute...' },
+  { id: 'general', icon: MessageSquare }, { id: 'experience', icon: Sparkles },
+  { id: 'question', icon: HelpCircle }, { id: 'deal', icon: Tag }, { id: 'alternative', icon: Repeat },
 ]
 
 export function CommentComposer({
@@ -32,6 +31,7 @@ export function CommentComposer({
   onCancelReply,
   autoFocus = false,
 }) {
+  const { t, formatNumber } = useLocale()
   const { user, isAuthenticated } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
@@ -62,12 +62,12 @@ export function CommentComposer({
     if (!file) return
 
     if (!file.type.startsWith('image/')) {
-      setError('Please choose a valid image file (JPEG, PNG, WebP).')
+      setError('products11.commentImageType')
       return
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      setError('Attached image must be 5MB or less.')
+      setError('products11.commentImageSize')
       return
     }
 
@@ -95,7 +95,11 @@ export function CommentComposer({
 
     const trimmed = content.trim()
     if (!trimmed) {
-      setError('Please write something before posting.')
+      setError('products11.writeBeforePost')
+      return
+    }
+    if (commentType === 'deal' && priceSuggestion !== '' && (!Number.isFinite(Number(priceSuggestion)) || Number(priceSuggestion) < 0)) {
+      setError('products11.suggestedPriceError')
       return
     }
 
@@ -118,7 +122,7 @@ export function CommentComposer({
       if (fileInputRef.current) fileInputRef.current.value = ''
       onCommentCreated?.(created)
     } catch (err) {
-      setError(err.message || 'Failed to submit comment. Please try again.')
+      setError(err)
     } finally {
       setIsSubmitting(false)
     }
@@ -131,9 +135,9 @@ export function CommentComposer({
           <Lock size={16} />
         </div>
         <div>
-          <p className="text-xs font-bold text-white">Join the Community Discussion</p>
+          <p className="text-xs font-bold text-white">{t('products11.joinDiscussion')}</p>
           <p className="text-[11px] text-slate-400 mt-0.5">
-            Log in to share real feedback, ask questions, or negotiate deals with Jashore neighbors.
+            {t('products11.joinDiscussionDescription')}
           </p>
         </div>
         <Button
@@ -142,17 +146,18 @@ export function CommentComposer({
           onClick={() => navigate('/auth', { state: { from: location } })}
           className="bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold px-3.5 h-7.5 rounded-xl"
         >
-          Sign In to Comment
+          {t('products11.signInComment')}
         </Button>
       </div>
     )
   }
 
   const activePlaceholder =
-    COMMENT_TYPES.find((t) => t.id === commentType)?.placeholder || 'Write your comment...'
+    t(`products11.placeholder.${commentType}`)
 
   return (
     <form
+      noValidate
       onSubmit={handleSubmit}
       className={`rounded-2xl border transition-all min-w-0 max-w-full ${
         isReply
@@ -163,20 +168,20 @@ export function CommentComposer({
       {error && (
         <div className="p-2 mb-2.5 rounded-xl bg-red-950/80 border border-red-500/40 text-red-200 text-xs flex items-center gap-2">
           <AlertCircle size={14} className="shrink-0 text-red-400" />
-          <span>{error}</span>
+          <span>{typeof error === 'string' ? t(error) : translateApiError(error, t, 'products11.postError')}</span>
         </div>
       )}
 
       {/* Reply Banner */}
       {isReply && (
         <div className="flex items-center justify-between mb-2 text-xs text-slate-400">
-          <span>Replying to <span className="font-bold text-orange-400">@{replyToUsername}</span></span>
+          <span>{t('products11.replyingTo', { name: replyToUsername })}</span>
           <button
             type="button"
             onClick={onCancelReply}
             className="text-[11px] text-slate-500 hover:text-white"
           >
-            Cancel
+            {t('products11.cancel')}
           </button>
         </div>
       )}
@@ -184,7 +189,7 @@ export function CommentComposer({
       {/* Comment Intent Type Selector (Root Comments Only) */}
       {!isReply && (
         <div className="flex items-center gap-1 overflow-x-auto pb-2 mb-2 border-b border-slate-800/80 scrollbar-none min-w-0">
-          {COMMENT_TYPES.map(({ id, label, icon: Icon }) => (
+          {COMMENT_TYPES.map(({ id, icon: Icon }) => (
             <button
               key={id}
               type="button"
@@ -196,7 +201,7 @@ export function CommentComposer({
               }`}
             >
               <Icon size={12} />
-              <span>{label}</span>
+              <span>{t(`products11.commentType.${id}`)}</span>
             </button>
           ))}
         </div>
@@ -206,12 +211,12 @@ export function CommentComposer({
       {!isReply && commentType === 'deal' && (
         <div className="mb-2 p-2 rounded-xl bg-slate-950 border border-orange-500/30 flex items-center gap-2 min-w-0">
           <Tag size={14} className="text-orange-400 shrink-0" />
-          <span className="text-xs font-bold text-slate-300 shrink-0">Suggested Price: ৳</span>
+          <span className="text-xs font-bold text-slate-300 shrink-0">{t('products11.suggestedPriceLabel')}</span>
           <input
             type="number"
             min="0"
             step="1"
-            placeholder="e.g. 600"
+            placeholder={t('products11.priceExample')}
             value={priceSuggestion}
             onChange={(e) => setPriceSuggestion(e.target.value)}
             className="bg-transparent text-white font-mono text-xs w-24 focus:outline-none placeholder:text-slate-600"
@@ -227,7 +232,8 @@ export function CommentComposer({
           maxLength={2000}
           value={content}
           onChange={(e) => setContent(e.target.value)}
-          placeholder={isReply ? `Write a reply to @${replyToUsername}...` : activePlaceholder}
+          aria-label={isReply ? t('products11.reply') : t(`products11.commentType.${commentType}`)}
+          placeholder={isReply ? t('products11.replyPlaceholder', { name: replyToUsername }) : activePlaceholder}
           className="w-full bg-slate-950 border border-slate-800/80 rounded-xl p-2.5 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-orange-500/60 transition-colors resize-none leading-relaxed"
         />
 
@@ -236,12 +242,13 @@ export function CommentComposer({
           <div className="relative inline-block mt-1.5 mb-1">
             <img
               src={imagePreview}
-              alt="Preview"
+              alt={t('products11.preview')}
               className="h-16 w-20 object-cover rounded-xl border border-slate-700 bg-slate-950 shadow-md"
             />
             <button
               type="button"
               onClick={handleRemoveImage}
+              aria-label={t('products11.removeImage')}
               className="absolute -top-1.5 -right-1.5 size-5 rounded-full bg-red-600 text-white flex items-center justify-center shadow-lg hover:bg-red-500"
             >
               <X size={12} />
@@ -264,15 +271,15 @@ export function CommentComposer({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            title="Attach a photo"
+            title={t('products11.attachPhoto')}
             className="flex items-center gap-1 px-2 py-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 text-[11px] transition-colors shrink-0"
           >
             <ImageIcon size={14} />
-            <span>Add Photo</span>
+            <span>{t('products11.addPhoto')}</span>
           </button>
 
           <span className="text-[10px] text-slate-500 font-mono">
-            {content.length}/2000
+            {t('products11.characterCount', { count: content.length, limit: 2000 })}
           </span>
         </div>
 
@@ -285,7 +292,7 @@ export function CommentComposer({
               onClick={onCancelReply}
               className="h-7 px-2 text-[11px] text-slate-400 hover:text-white"
             >
-              Cancel
+              {t('products11.cancel')}
             </Button>
           )}
 
@@ -296,7 +303,7 @@ export function CommentComposer({
             className="bg-orange-600 hover:bg-orange-500 text-white text-[11px] font-bold h-7 px-3 rounded-lg flex items-center gap-1 shadow-xs"
           >
             <Send size={12} className={isSubmitting ? 'animate-pulse' : ''} />
-            <span>{isSubmitting ? 'Posting...' : isReply ? 'Reply' : 'Post'}</span>
+            <span>{t(isSubmitting ? 'products11.posting' : isReply ? 'products11.reply' : 'products11.post')}</span>
           </Button>
         </div>
       </div>

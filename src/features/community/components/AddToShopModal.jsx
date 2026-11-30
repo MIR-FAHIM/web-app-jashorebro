@@ -199,7 +199,7 @@ function ShopListingDialog({ onClose, product, onListingAdded }) {
           ? 'This product is now live on your personal storefront.'
           : !shop && !isLoadingShop && !shopError
           ? 'Start your personal store with one click. No inventory or shipping headaches.'
-          : 'Set your retail price within approved bounds. JashoreBro handles delivery & customer care.'
+          : 'Set your retail price within approved bounds. AddaBuy handles delivery & customer care.'
       }
     >
       {isLoadingShop ? (
@@ -265,7 +265,7 @@ function ShopListingDialog({ onClose, product, onListingAdded }) {
             </p>
             <p className="text-[11px] text-slate-400 leading-relaxed">
               Curate products from master artisans, set your margins, and share your personal shop URL.
-              All warehousing, packing, bKash payments, and deliveries are handled by JashoreBro.
+              All warehousing, packing, bKash payments, and deliveries are handled by AddaBuy.
             </p>
           </div>
 

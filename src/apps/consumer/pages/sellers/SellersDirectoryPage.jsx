@@ -5,8 +5,10 @@ import { Card } from '@/shared/ui/Card'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { catalogApi } from '@/features/catalog/api/catalogApi'
+import { useLocale } from '@/shared/i18n/LocaleProvider'
 
 export default function SellersDirectoryPage() {
+  const { t, formatNumber } = useLocale()
   const [sellers, setSellers] = useState([])
   const [searchQuery, setSearchQuery] = useState('')
   const [isLoading, setIsLoading] = useState(true)
@@ -35,18 +37,18 @@ export default function SellersDirectoryPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <p className="mb-1 text-xs font-bold tracking-wider text-brand uppercase">
-            LOCAL ARTISANS & MERCHANTS
+            {t('accounts11.localMerchants')}
           </p>
-          <h1 className="text-3xl font-bold tracking-tight text-ink">Jashore Producers</h1>
+          <h1 className="text-3xl font-bold tracking-tight text-ink">{t('accounts11.producersTitle')}</h1>
           <p className="mt-1 text-sm text-muted">
-            Direct from verified farmers, distillers, weavers, and producers in Jashore.
+            {t('accounts11.producersDescription')}
           </p>
         </div>
 
         <Link to="/merchant/apply">
           <Button variant="drop-fire" size="sm" className="gap-2">
             <PlusCircle size={16} />
-            <span>Apply as Seller</span>
+            <span>{t('accounts11.applySeller')}</span>
           </Button>
         </Link>
       </div>
@@ -56,7 +58,8 @@ export default function SellersDirectoryPage() {
         <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
         <input
           type="text"
-          placeholder="Search stores in Keshabpur, Gadkhali, Noapara, Sadar..."
+          aria-label={t('accounts11.searchStores')}
+          placeholder={t('accounts11.searchStores')}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           className="w-full bg-surface border border-line rounded-xl pl-10 pr-4 py-3 text-sm text-ink placeholder:text-muted focus:border-brand focus:outline-none"
@@ -65,7 +68,7 @@ export default function SellersDirectoryPage() {
 
       {/* Grid */}
       {isLoading ? (
-        <div className="py-16 text-center text-sm text-slate-400">Loading verified producers...</div>
+        <div className="py-16 text-center text-sm text-slate-400">{t('accounts11.loadingProducers')}</div>
       ) : sellers.length > 0 ? (
         <div className="grid gap-4 sm:grid-cols-2">
           {sellers.map((seller) => (
@@ -82,28 +85,28 @@ export default function SellersDirectoryPage() {
                       </h3>
                       <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-1">
                         <MapPin size={12} className="text-slate-400" />
-                        <span>{seller.upazila || seller.district}, Jashore</span>
+                        <span>{seller.upazila || seller.district}, {t('accounts11.jashore')}</span>
                       </p>
                     </div>
                   </div>
 
                   <Badge variant="unlocked" size="sm" className="shrink-0">
-                    <ShieldCheck size={12} className="text-emerald-600" /> Verified
+                    <ShieldCheck size={12} className="text-emerald-600" /> {t('accounts11.verified')}
                   </Badge>
                 </div>
 
                 <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
-                  {seller.tagline || seller.description || 'Verified local producer on JashoreBro.'}
+                  {seller.tagline || seller.description || t('accounts11.producerFallback')}
                 </p>
 
                 <div className="flex items-center gap-3 text-xs text-slate-500 pt-2 border-t border-line">
                   <span className="flex items-center gap-1 font-semibold text-slate-800">
                     <Star size={13} className="text-amber-500 fill-amber-500" />
-                    <span>{seller.rating_avg.toFixed(1)}</span>
-                    <span className="text-slate-400 font-normal">({seller.rating_count})</span>
+                    <span>{formatNumber(seller.rating_avg, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</span>
+                    <span className="text-slate-400 font-normal">({formatNumber(seller.rating_count)})</span>
                   </span>
                   <span>•</span>
-                  <span>{seller.products_count} active items</span>
+                  <span>{t('accounts11.activeItems', { count: Number(seller.products_count || 0) })}</span>
                 </div>
               </div>
 
@@ -112,7 +115,7 @@ export default function SellersDirectoryPage() {
                   to={`/merchants/${seller.slug}`}
                   className="inline-flex items-center gap-1 text-xs font-bold text-brand hover:underline"
                 >
-                  Visit Storefront <ArrowUpRight size={14} />
+                  {t('accounts11.visitStorefront')} <ArrowUpRight size={14} />
                 </Link>
               </div>
             </Card>
@@ -120,7 +123,7 @@ export default function SellersDirectoryPage() {
         </div>
       ) : (
         <Card className="p-8 text-center text-sm text-slate-500">
-          No producers found matching your search.
+          {t('accounts11.noProducerMatches')}
         </Card>
       )}
     </div>

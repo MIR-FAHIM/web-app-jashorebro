@@ -116,7 +116,7 @@ export default function SellersPage() {
             Jashore Producers & Merchants
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-slate-400 max-w-2xl">
-            Authorize local workshops, textile vendors, and tech retailers powering the JashoreBro ecosystem.
+            Authorize local workshops, textile vendors, and tech retailers powering the AddaBuy ecosystem.
           </p>
         </div>
       </div>

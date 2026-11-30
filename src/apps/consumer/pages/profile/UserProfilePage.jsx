@@ -136,6 +136,7 @@ function PublicPickCard({ pick }) {
 function PublicProfileContent({ username }) {
   const { user } = useAuth()
   const { t } = useLocale()
+  const location = useLocation()
   const [result, setResult] = useState({ status: 'loading', data: null })
   const [attempt, setAttempt] = useState(0)
   const [picks, setPicks] = useState([])
@@ -167,6 +168,14 @@ function PublicProfileContent({ username }) {
       .catch(() => { if (current) setResult({ status: 'error', data: null }) })
     return () => { current = false }
   }, [username, attempt])
+
+  useEffect(() => {
+    if (result.status === 'ready' && location.hash === '#public-profile-picks-heading') {
+      const heading = document.getElementById('public-profile-picks-heading')
+      heading?.focus({ preventScroll: true })
+      heading?.scrollIntoView({ block: 'start' })
+    }
+  }, [result.status, location.hash])
 
   const loadMore = async () => {
     if (loadingMore.current || !meta || Number(meta.current_page) >= Number(meta.last_page)) return
@@ -242,7 +251,7 @@ function PublicProfileContent({ username }) {
     </Card>
 
     <section aria-labelledby="public-profile-picks-heading" className="space-y-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 id="public-profile-picks-heading" className="text-lg font-semibold text-ink">{t('publicProfile.publicPicks')}</h2>{total !== null && <p className="text-sm text-muted">{t('publicProfile.pickCount', { count: total })}</p>}</div>
+      <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 id="public-profile-picks-heading" tabIndex={-1} className="scroll-mt-24 text-lg font-semibold text-ink outline-none">{t('publicProfile.publicPicks')}</h2>{total !== null && <p className="text-sm text-muted">{t('publicProfile.pickCount', { count: total })}</p>}</div>
       {picks.length > 0 ? <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">{picks.map((pick) => <PublicPickCard key={pick.id} pick={pick} />)}</div> : <Card className="space-y-3 p-6 text-center"><Bookmark size={26} className="mx-auto text-muted" aria-hidden="true" /><h3 className="text-base font-semibold text-ink">{t('publicProfile.emptyTitle')}</h3><p className="text-sm text-muted">{t('publicProfile.emptyDescription')}</p>{isSelf && <Link to="/my-picks" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-line px-4 text-sm font-medium text-soft">{t('publicProfile.manageOwnPicks')}</Link>}</Card>}
       {moreStatus === 'error' && <p role="alert" className="text-sm text-danger">{t('publicProfile.moreError')}</p>}
       {hasMore && <div className="flex flex-col items-center gap-2"><Button variant="outline" isLoading={moreStatus === 'loading'} onClick={loadMore}>{t(moreStatus === 'error' ? 'publicProfile.retryMore' : moreStatus === 'loading' ? 'publicProfile.loadingMore' : 'publicProfile.loadMore')}</Button>{moreStatus === 'loading' && <p role="status" className="text-xs text-muted">{t('publicProfile.loadingMore')}</p>}</div>}

@@ -45,7 +45,7 @@ export function PosReceiptModal({
         >
           {/* Header */}
           <div className="text-center border-b border-dashed border-slate-300 pb-3">
-            <h2 className="text-base font-extrabold tracking-tight uppercase">JashoreBro Market</h2>
+            <h2 className="text-base font-extrabold tracking-tight uppercase">AddaBuy Market</h2>
             <p className="text-[11px] text-slate-500">Local Craft & Artisan Hub</p>
             <p className="text-[10px] text-slate-500">Mujib Sarak, Kotwali, Jashore</p>
             <p className="text-[10px] text-slate-500">Support: 01700-000000</p>

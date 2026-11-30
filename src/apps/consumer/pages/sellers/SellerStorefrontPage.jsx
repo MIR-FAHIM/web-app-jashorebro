@@ -4,10 +4,12 @@ import { Store, MapPin, Star, ShieldCheck, ArrowUpRight, Phone, Mail, ArrowLeft 
 import { Card } from '@/shared/ui/Card'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
-import { formatCurrency } from '@/shared/lib/formatCurrency'
+import { useLocale } from '@/shared/i18n/LocaleProvider'
 import { catalogApi } from '@/features/catalog/api/catalogApi'
+import { resolveImageUrl } from '@/shared/lib/mediaUrl'
 
 export default function SellerStorefrontPage() {
+  const { t, formatMoney: formatCurrency, formatNumber } = useLocale()
   const { slug } = useParams()
   const [data, setData] = useState(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -31,16 +33,16 @@ export default function SellerStorefrontPage() {
   }, [slug])
 
   if (isLoading) {
-    return <div className="py-20 text-center text-sm text-slate-400">Loading storefront...</div>
+    return <div className="py-20 text-center text-sm text-slate-400">{t('accounts11.loadingStorefront')}</div>
   }
 
   if (!data || !data.seller) {
     return (
       <Card className="mx-auto max-w-md p-8 text-center space-y-4">
-        <h2 className="text-lg font-bold text-slate-900">Producer Not Found</h2>
-        <p className="text-xs text-slate-500">This store is not available or undergoing verification.</p>
+        <h2 className="text-lg font-bold text-slate-900">{t('accounts11.producerNotFound')}</h2>
+        <p className="text-xs text-slate-500">{t('accounts11.storeUnavailable')}</p>
         <Link to="/merchants">
-          <Button variant="outline">Browse All Producers</Button>
+          <Button variant="outline">{t('accounts11.browseAllProducers')}</Button>
         </Link>
       </Card>
     )
@@ -52,7 +54,7 @@ export default function SellerStorefrontPage() {
     <div className="mx-auto max-w-5xl space-y-6 pb-12">
       {/* Back button */}
       <Link to="/merchants" className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-900">
-        <ArrowLeft size={14} /> Back to Producers
+        <ArrowLeft size={14} /> {t('accounts11.backProducers')}
       </Link>
 
       {/* Storefront Hero Card */}
@@ -62,7 +64,7 @@ export default function SellerStorefrontPage() {
           <div className="absolute top-4 right-4">
             <Badge variant="unlocked" className="bg-white/95 text-slate-800 font-semibold shadow-xs">
               <ShieldCheck size={14} className="text-emerald-600" />
-              <span>Verified Jashore Maker</span>
+              <span>{t('accounts11.verifiedMaker')}</span>
             </Badge>
           </div>
         </div>
@@ -78,7 +80,7 @@ export default function SellerStorefrontPage() {
               </h1>
               <p className="text-xs sm:text-sm text-slate-500 flex items-center gap-1.5 mt-0.5">
                 <MapPin size={13} className="text-slate-400" />
-                <span>{seller.upazila || seller.district}, Jashore, Bangladesh</span>
+                <span>{seller.upazila || seller.district}, {t('accounts11.jashoreBangladesh')}</span>
               </p>
             </div>
           </div>
@@ -90,8 +92,8 @@ export default function SellerStorefrontPage() {
           <div className="mt-5 flex flex-wrap items-center gap-4 text-xs text-slate-600 border-t border-line pt-4">
             <span className="flex items-center gap-1 font-bold text-slate-900">
               <Star size={14} className="text-amber-500 fill-amber-500" />
-              <span>{seller.rating_avg.toFixed(1)} rating</span>
-              <span className="text-slate-400 font-normal">({seller.rating_count} reviews)</span>
+              <span>{t('accounts11.rating', { rating: formatNumber(seller.rating_avg, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}</span>
+              <span className="text-slate-400 font-normal">({t('accounts11.reviews', { count: Number(seller.rating_count || 0) })})</span>
             </span>
 
             {seller.contact_phone && (
@@ -108,9 +110,9 @@ export default function SellerStorefrontPage() {
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-slate-900">
-            Products from {seller.store_name}
+            {t('accounts11.productsFrom', { name: seller.store_name })}
           </h2>
-          <span className="text-xs text-slate-400">{products.length} available</span>
+          <span className="text-xs text-slate-400">{t('accounts11.availableCount', { count: products.length })}</span>
         </div>
 
         {products.length > 0 ? (
@@ -119,7 +121,7 @@ export default function SellerStorefrontPage() {
               <Card key={item.id} className="group overflow-hidden hover:border-slate-300 transition-colors">
                 <Link to={`/products/${item.slug || item.id}`} className="block aspect-square overflow-hidden bg-slate-100">
                   <img
-                    src={item.image || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800&auto=format&fit=crop&q=80'}
+                    src={item.image ? resolveImageUrl(item.image) : 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800&auto=format&fit=crop&q=80'}
                     alt={item.title}
                     className="size-full object-cover group-hover:scale-103 transition-transform duration-300"
                   />
@@ -139,7 +141,7 @@ export default function SellerStorefrontPage() {
                       to={`/products/${item.slug || item.id}`}
                       className="text-xs font-semibold text-brand flex items-center gap-1 hover:underline"
                     >
-                      Details <ArrowUpRight size={13} />
+                      {t('accounts11.details')} <ArrowUpRight size={13} />
                     </Link>
                   </div>
                 </div>
@@ -148,7 +150,7 @@ export default function SellerStorefrontPage() {
           </div>
         ) : (
           <Card className="p-8 text-center text-sm text-slate-500">
-            No products published yet.
+            {t('accounts11.noPublishedProducts')}
           </Card>
         )}
       </div>

@@ -1,5 +1,5 @@
 import { Link, NavLink, useNavigate } from 'react-router-dom'
-import logoBanner from '@/assets/jashorebrobannerlogo.png'
+import logoBanner from '@/assets/addabuybannerlogo.png'
 import {
   LayoutDashboard,
   Flame,
@@ -79,8 +79,8 @@ function SidebarContent({ onClose }) {
     <div className="flex h-full min-h-0 flex-col bg-slate-900 text-slate-100 border-r border-slate-800">
       {/* Brand Header */}
       <div className="flex h-16 shrink-0 items-center justify-between border-b border-slate-800/80 px-5">
-        <Link to="/admin" className="flex items-center gap-2" aria-label="JashoreBro Admin Dashboard">
-          <img src={logoBanner} alt="JashoreBro" className="h-8 w-auto object-contain" />
+        <Link to="/admin" className="flex items-center gap-2" aria-label="AddaBuy Admin Dashboard">
+          <img src={logoBanner} alt="AddaBuy" className="h-8 w-auto object-contain" />
         </Link>
 
         <Badge variant="unlocked" size="sm" className="bg-orange-500/20 text-orange-400 border-orange-500/30 text-[10px]">
@@ -129,7 +129,7 @@ function SidebarContent({ onClose }) {
                 {user?.name || 'Admin Officer'}
               </p>
               <p className="text-[10px] text-slate-400 truncate">
-                {user?.phone || 'staff@jashorebro.com'}
+                {user?.phone || 'staff@addabuy.com'}
               </p>
             </div>
           </div>

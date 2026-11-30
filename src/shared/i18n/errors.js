@@ -1,0 +1,27 @@
+/** Localized presentation only; request status and business rules are unchanged. */
+export function translateApiError(error, t, fallbackKey = 'errors.requestFailed') {
+  const message = String(error?.message || '').trim()
+  const keyed = t(message)
+  if (message && keyed !== message) return keyed
+  const lower = message.toLowerCase()
+  if (/invalid (login |phone |email )?credentials|credentials (are|do) (incorrect|not match)|incorrect (password|credentials)|wrong password/.test(lower)) return t('errors.invalidCredentials')
+  if (/already (in your picks|saved.*pick)/.test(lower)) return t('errors.alreadyPicked')
+  if (/recommendation.*(verif|saved for your cart)|referral.*(invalid|expired|verif)/.test(lower)) return t('errors.recommendation')
+  if (/out of stock|insufficient stock|not enough stock|stock.*(insufficient|unavailable)/.test(lower)) return t('errors.stock')
+  if (/price.*(changed|updated)|quote.*(expired|changed)/.test(lower)) return t('errors.priceChanged')
+  if (/(otp|verification code).*(invalid|incorrect|expired)|invalid.*(otp|verification code)/.test(lower)) return t('errors.verificationCode')
+  if (/phone.*(already.*(taken|registered|used)|exists)/.test(lower)) return t('errors.phoneUsed')
+  if (/invalid.*phone|phone.*(format|valid bangladesh)/.test(lower)) return t('errors.phone')
+  if (/minimum.*payout|payout.*minimum/.test(lower)) return t('errors.payoutMinimum')
+  if (/insufficient.*(balance|funds)|not enough.*(balance|funds)/.test(lower)) return t('errors.balance')
+  const status = Number(error?.status ?? error?.response?.status)
+  if (status === 401) return t('errors.signIn')
+  if (status === 403) return t('errors.forbidden')
+  if (status === 404) return t('errors.notFound')
+  if (status === 409) return t('errors.conflict')
+  if (status === 419) return t('errors.sessionExpired')
+  if (status === 422) return t('errors.validation')
+  if (status === 429) return t('errors.rateLimited')
+  if (status === 0 || /failed to fetch|network error|networkerror|load failed|fetch failed/.test(lower)) return t('errors.network')
+  return t(fallbackKey)
+}

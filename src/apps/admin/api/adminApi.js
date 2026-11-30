@@ -18,6 +18,33 @@ export const adminApi = {
   },
 
   /**
+   * Registration counts: total, today, last 3 days, this week, this month (Asia/Dhaka).
+   * Throws on failure so the dashboard can show an error instead of fake numbers.
+   */
+  async getRegistrationStats() {
+    const res = await apiClient('/admin/analytics/get-registration-stats')
+    return res.data
+  },
+
+  /**
+   * Month-by-month registration timeline (1–60 months).
+   */
+  async getRegistrationGrowth({ months = 12 } = {}) {
+    const res = await apiClient(`/admin/analytics/get-registration-growth?months=${encodeURIComponent(months)}`)
+    return res.data
+  },
+
+  /**
+   * Day-by-day order counts and revenue for the last N days, optionally one channel.
+   */
+  async getOrderDailyStats({ days = 30, channel = 'all' } = {}) {
+    const params = new URLSearchParams({ days: String(days) })
+    if (channel && channel !== 'all') params.append('channel', channel)
+    const res = await apiClient(`/admin/analytics/get-order-daily-stats?${params.toString()}`)
+    return res.data
+  },
+
+  /**
    * Fetch users directory.
    */
   async getUsers({ query = '', status = 'all', page = 1 } = {}) {

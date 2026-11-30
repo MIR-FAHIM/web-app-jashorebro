@@ -19,6 +19,8 @@ import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { formatCurrency } from '@/shared/lib/formatCurrency'
 import { adminApi } from '../../api/adminApi'
+import { RegistrationAnalytics } from './analytics/RegistrationAnalytics'
+import { OrderAnalytics } from './analytics/OrderAnalytics'
 
 const fallbackCampaigns = [
   {
@@ -172,6 +174,10 @@ export default function AdminDashboardPage() {
           </Card>
         ))}
       </div>
+
+      {/* Live analytics: registrations & orders */}
+      <RegistrationAnalytics />
+      <OrderAnalytics />
 
       {/* Main Content Split: Live Drops Table & Action Queue */}
       <div className="grid gap-6 xl:grid-cols-[1fr_320px]">

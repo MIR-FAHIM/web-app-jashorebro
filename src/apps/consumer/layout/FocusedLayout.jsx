@@ -1,6 +1,6 @@
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
-import logoBanner from '@/assets/jashorebrobannerlogo.png'
+import logoBanner from '@/assets/addabuybannerlogo.png'
 import { useLocale } from '@/shared/i18n/LocaleProvider'
 import { LanguageSwitcher } from '@/shared/ui/LanguageSwitcher'
 
@@ -19,7 +19,7 @@ export function FocusedLayout() {
         <div className="mx-auto flex h-16 min-w-0 max-w-5xl items-center justify-between gap-2 px-4">
           <Link to={backTo} className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-2 text-sm text-muted hover:bg-elevated hover:text-ink"><ArrowLeft size={20} /><span>{t('common.back')}</span></Link>
           <Link to="/" className="flex min-w-0 items-center" aria-label={t('shell.home')}>
-            <img src={logoBanner} alt="JashoreBro" className="h-7 max-w-28 object-contain" />
+            <img src={logoBanner} alt="AddaBuy" className="h-7 max-w-28 object-contain" />
           </Link>
           <div className="flex shrink-0 items-center gap-2">
             <span className="hidden text-xs text-muted sm:inline">{t(pathname === '/checkout' ? 'focused.checkout' : 'focused.account')}</span>

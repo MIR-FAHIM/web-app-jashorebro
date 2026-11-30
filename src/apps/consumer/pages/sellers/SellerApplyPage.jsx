@@ -6,6 +6,8 @@ import { Input } from '@/shared/ui/Input'
 import { Button } from '@/shared/ui/Button'
 import { catalogApi } from '@/features/catalog/api/catalogApi'
 import { useAuth } from '@/features/auth/model/authContext'
+import { useLocale } from '@/shared/i18n/LocaleProvider'
+import { translateApiError } from '@/shared/i18n/errors'
 
 const JASHORE_UPAZILAS = [
   'Keshabpur',
@@ -19,6 +21,7 @@ const JASHORE_UPAZILAS = [
 ]
 
 export default function SellerApplyPage() {
+  const { t } = useLocale()
   const navigate = useNavigate()
   const { isAuthenticated, user } = useAuth()
 
@@ -43,6 +46,9 @@ export default function SellerApplyPage() {
       navigate('/login', { state: { from: { pathname: '/merchant/apply' } } })
       return
     }
+    if (!form.store_name.trim() || !form.contact_phone.trim() || !form.address.trim()) {
+      setErrorMessage({ key: 'accounts11.applicationRequired' }); return
+    }
 
     setIsLoading(true)
     setErrorMessage('')
@@ -51,7 +57,7 @@ export default function SellerApplyPage() {
       await catalogApi.applySeller(form)
       setIsSuccess(true)
     } catch (err) {
-      setErrorMessage(err.message || 'Application failed. Please verify your details.')
+      setErrorMessage({ error: err })
     } finally {
       setIsLoading(false)
     }
@@ -63,13 +69,13 @@ export default function SellerApplyPage() {
         <div className="size-16 mx-auto rounded-3xl bg-emerald-100 flex items-center justify-center text-emerald-600 shadow-sm">
           <CheckCircle2 size={36} />
         </div>
-        <h2 className="text-2xl font-black text-slate-900 tracking-tight">Application Submitted!</h2>
+        <h2 className="text-2xl font-black text-slate-900 tracking-tight">{t('accounts11.applicationSubmitted')}</h2>
         <p className="text-xs sm:text-sm text-slate-600 max-w-sm mx-auto leading-relaxed">
-          Thank you for applying to become a verified JashoreBro Producer. Our community verification team in Jashore will review your details and reach out within 24 hours.
+          {t('accounts11.applicationThanks')}
         </p>
         <div className="pt-4">
           <Button variant="drop-fire" onClick={() => navigate('/merchants')}>
-            Browse Producer Community
+            {t('accounts11.browseProducers')}
           </Button>
         </div>
       </Card>
@@ -84,10 +90,10 @@ export default function SellerApplyPage() {
           <Store size={28} />
         </div>
         <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-          Become a JashoreBro Producer
+          {t('accounts11.becomeProducer')}
         </h1>
         <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
-          Directly reach local and national buyers who value pure Jashore date palm gur, Nakshi kantha, flowers, and artisan craft.
+          {t('accounts11.becomeProducerDescription')}
         </p>
       </div>
 
@@ -95,21 +101,21 @@ export default function SellerApplyPage() {
         {errorMessage && (
           <div className="mb-5 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
             <AlertCircle size={16} className="shrink-0" />
-            <span>{errorMessage}</span>
+            <span>{errorMessage.key ? t(errorMessage.key) : translateApiError(errorMessage.error, t, 'accounts11.applicationFailed')}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form noValidate onSubmit={handleSubmit} className="space-y-4">
           <Input
-            label="Store / Business Name"
-            placeholder="e.g. Keshabpur Heritage Gur"
+            label={t('accounts11.businessName')}
+            placeholder={t('accounts11.businessPlaceholder')}
             value={form.store_name}
             onChange={(e) => setForm({ ...form, store_name: e.target.value })}
             required
           />
 
           <Input
-            label="Contact Mobile Number"
+            label={t('accounts11.contactMobile')}
             type="tel"
             placeholder="017XXXXXXXX"
             value={form.contact_phone}
@@ -119,43 +125,44 @@ export default function SellerApplyPage() {
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1.5">
-              Upazila / Region in Jashore
+              {t('accounts11.region')}
             </label>
             <select
               value={form.upazila}
               onChange={(e) => setForm({ ...form, upazila: e.target.value })}
               className="w-full bg-surface border border-line rounded-xl px-3.5 py-2.5 text-sm text-ink focus:border-brand focus:outline-none"
             >
-              {JASHORE_UPAZILAS.map((up) => (
+              {JASHORE_UPAZILAS.map((up, index) => (
                 <option key={up} value={up.split(' ')[0]}>
-                  {up}
+                  {t(`accounts11.upazila.${index}`)}
                 </option>
               ))}
             </select>
           </div>
 
           <Input
-            label="Full Physical Address / Village"
-            placeholder="e.g. Trimohini Road, Keshabpur"
+            label={t('accounts11.physicalAddress')}
+            placeholder={t('accounts11.addressPlaceholder')}
             value={form.address}
             onChange={(e) => setForm({ ...form, address: e.target.value })}
             required
           />
 
           <Input
-            label="Tagline (Short Summary)"
-            placeholder="e.g. 100% Pure Date Palm Jaggery without chemical whiteners"
+            label={t('accounts11.tagline')}
+            placeholder={t('accounts11.taglinePlaceholder')}
             value={form.tagline}
             onChange={(e) => setForm({ ...form, tagline: e.target.value })}
           />
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1.5">
-              About Your Craft & Products
+              {t('accounts11.aboutProducts')}
             </label>
             <textarea
               rows={3}
-              placeholder="Tell our community what makes your harvest or product unique..."
+              aria-label={t('accounts11.aboutProducts')}
+              placeholder={t('accounts11.aboutProductsPlaceholder')}
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
               className="w-full bg-surface border border-line rounded-xl p-3 text-sm text-ink placeholder:text-muted focus:border-brand focus:outline-none"
@@ -163,8 +170,8 @@ export default function SellerApplyPage() {
           </div>
 
           <Input
-            label="Trade License / Registration Number (Optional)"
-            placeholder="If available"
+            label={t('accounts11.tradeLicense')}
+            placeholder={t('accounts11.ifAvailable')}
             value={form.trade_license_number}
             onChange={(e) => setForm({ ...form, trade_license_number: e.target.value })}
           />
@@ -176,13 +183,13 @@ export default function SellerApplyPage() {
             className="w-full mt-4 gap-2"
             isLoading={isLoading}
           >
-            <span>Submit Application</span>
+            <span>{t('accounts11.submitApplication')}</span>
             <ArrowRight size={16} />
           </Button>
 
           <p className="text-[11px] text-center text-slate-400 pt-2 flex items-center justify-center gap-1.5">
             <ShieldCheck size={13} className="text-emerald-600" />
-            <span>Community verified. Zero hidden setup fees.</span>
+            <span>{t('accounts11.sellerApplicationNote')}</span>
           </p>
         </form>
       </Card>

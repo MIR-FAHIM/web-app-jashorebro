@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, useLocation, Link, Navigate } from 'react-router-dom'
 import { Shield, Lock, Phone, ArrowRight, AlertCircle, ArrowLeft } from 'lucide-react'
-import logoBanner from '@/assets/jashorebrobannerlogo.png'
+import logoBanner from '@/assets/addabuybannerlogo.png'
 import { Card } from '@/shared/ui/Card'
 import { Input } from '@/shared/ui/Input'
 import { Button } from '@/shared/ui/Button'
@@ -62,7 +62,7 @@ export default function AdminLoginPage() {
         {/* Brand & Security Header */}
         <div className="text-center space-y-3">
           <div className="flex justify-center mb-1">
-            <img src={logoBanner} alt="JashoreBro" className="h-12 w-auto object-contain" />
+            <img src={logoBanner} alt="AddaBuy" className="h-12 w-auto object-contain" />
           </div>
 
           <div className="flex items-center justify-center gap-2">

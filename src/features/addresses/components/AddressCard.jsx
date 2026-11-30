@@ -1,6 +1,9 @@
+import { useLocale } from '@/shared/i18n/LocaleProvider'
+import { translateApiError } from '@/shared/i18n/errors'
 import { Home, Building2, Tag, Check, Trash2, Edit2, MapPin } from 'lucide-react'
 import { Card } from '@/shared/ui/Card'
 import { Badge } from '@/shared/ui/Badge'
+import { addressLabel } from '@/features/checkout/model/checkoutMessages'
 import { Button } from '@/shared/ui/Button'
 
 export function AddressCard({
@@ -12,6 +15,7 @@ export function AddressCard({
   selected = false,
   onSelect,
 }) {
+  const { t, formatMoney, formatNumber, formatDate, locale } = useLocale()
   const getIcon = (label) => {
     switch (label?.toLowerCase()) {
       case 'office':
@@ -40,13 +44,11 @@ export function AddressCard({
         <div className="flex items-center gap-2">
           <span className="flex items-center gap-1.5 font-medium text-ink text-sm">
             {getIcon(address.label)}
-            <span>{address.label || 'Home'}</span>
+            <span>{addressLabel(address.label, t)}</span>
           </span>
 
           {isDefault && (
-            <Badge variant="success" className="text-xs px-2 py-0.5">
-              Default
-            </Badge>
+            <Badge variant="success" className="text-xs px-2 py-0.5">{t('commerce11.default')}</Badge>
           )}
         </div>
 
@@ -75,13 +77,13 @@ export function AddressCard({
           <MapPin size={12} className="shrink-0 text-slate-400" />
           <span>
             {address.upazila || address.sub_district_thana}, {address.district || address.locality_district}
-            {address.postal_code ? ` - ${address.postal_code}` : ''}, {address.country || 'Bangladesh'}
+            {address.postal_code ? ` - ${address.postal_code}` : ''}, {!address.country || address.country === 'Bangladesh' ? t('commerce11.address.bangladesh') : address.country}
           </span>
         </p>
 
         {address.landmark && (
           <p className="text-xs text-muted italic">
-            Landmark: {address.landmark}
+            {t('commerce11.address.landmarkLine', { landmark: address.landmark })}
           </p>
         )}
       </div>
@@ -94,9 +96,7 @@ export function AddressCard({
                 type="button"
                 onClick={() => onSetDefault(address)}
                 className="font-medium text-brand hover:underline"
-              >
-                Set as Default
-              </button>
+              >{t('commerce11.address.setDefault')}</button>
             )}
           </div>
 
@@ -108,7 +108,7 @@ export function AddressCard({
                 className="flex items-center gap-1 text-soft hover:text-ink font-medium"
               >
                 <Edit2 size={13} />
-                <span>Edit</span>
+                <span>{t('commerce11.edit')}</span>
               </button>
             )}
             {onDelete && (
@@ -118,7 +118,7 @@ export function AddressCard({
                 className="flex items-center gap-1 text-danger/80 hover:text-danger font-medium"
               >
                 <Trash2 size={13} />
-                <span>Delete</span>
+                <span>{t('commerce11.delete')}</span>
               </button>
             )}
           </div>

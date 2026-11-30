@@ -1,4 +1,4 @@
-# JashoreBro Catalog, Variant & Group-Buy API Contract
+# AddaBuy Catalog, Variant & Group-Buy API Contract
 
 **Version:** 1.0.0  
 **Base URL:** `/api`  
@@ -80,7 +80,7 @@ Validation failure envelope (HTTP 422):
 
 ### 3.1 List Products (Admin)
 - **Method:** `GET`
-- **Path:** `/api/admin/products/get-products` (Compatibility alias: `/api/admin/products`)
+- **Path:** `/api/admin/products`
 - **Headers:** `Authorization: Bearer <token>`
 - **Query Params:**
   - `q` (string): Search in title, SKU, barcode, tags.
@@ -110,7 +110,7 @@ Validation failure envelope (HTTP 422):
       "is_group_buy_enabled": true,
       "is_featured": true,
       "category": { "id": 1, "name": "Date Palm Jaggery" },
-      "seller": { "id": 1, "store_name": "JashoreBro Direct" },
+      "seller": { "id": 1, "store_name": "AddaBuy Direct" },
       "primary_image": { "id": 10, "image_url": "https://...", "alt_text": "..." },
       "variants_count": 3,
       "created_at": "2026-10-08T10:00:00Z"
@@ -122,7 +122,7 @@ Validation failure envelope (HTTP 422):
 
 ### 3.2 Create Product (Admin)
 - **Method:** `POST`
-- **Path:** `/api/admin/products/add-product` (Compatibility alias: `/api/admin/products`)
+- **Path:** `/api/admin/products`
 - **Headers:** `Authorization: Bearer <token>`
 - **Request Body (JSON):**
 ```json
@@ -182,13 +182,13 @@ Validation failure envelope (HTTP 422):
 
 ### 3.3 Get Product Detail (Admin)
 - **Method:** `GET`
-- **Path:** `/api/admin/products/get-product/{id}` (Compatibility alias: `/api/admin/products/{id}`)
+- **Path:** `/api/admin/products/{id}`
 - **Headers:** `Authorization: Bearer <token>`
 - **Response (200):** Full product with `cost_price`, `images`, `specification_attributes`, and `variants`.
 
 ### 3.4 Update Product (Admin)
 - **Method:** `PUT` or `PATCH`
-- **Path:** `/api/admin/products/update-product/{id}` (Compatibility alias: `/api/admin/products/{id}`)
+- **Path:** `/api/admin/products/{id}`
 - **Headers:** `Authorization: Bearer <token>`
 - **Behavior:**
   - Omitted fields remain unchanged.
@@ -198,13 +198,13 @@ Validation failure envelope (HTTP 422):
 
 ### 3.5 Archive / Delete Product (Admin)
 - **Method:** `DELETE`
-- **Path:** `/api/admin/products/delete-product/{id}` (Compatibility alias: `/api/admin/products/{id}`)
+- **Path:** `/api/admin/products/{id}`
 - **Headers:** `Authorization: Bearer <token>`
 - **Response (200):** `{ "success": true, "message": "Product archived successfully." }`
 
 ### 3.6 Upload Product Images (Admin)
 - **Method:** `POST`
-- **Path:** `/api/admin/products/upload-images/{id}` (Compatibility alias: `/api/admin/products/{id}/images`)
+- **Path:** `/api/admin/products/{id}/images`
 - **Headers:** `Authorization: Bearer <token>` (Content-Type: `multipart/form-data`)
 - **Body:**
   - `images[]`: File array (max 5MB each, jpeg/png/webp)
@@ -213,7 +213,7 @@ Validation failure envelope (HTTP 422):
 
 ### 3.7 Update / Reorder Images (Admin)
 - **Method:** `PUT`
-- **Path:** `/api/admin/products/update-images/{id}` (Compatibility alias: `/api/admin/products/{id}/images`)
+- **Path:** `/api/admin/products/{id}/images`
 - **Headers:** `Authorization: Bearer <token>`
 - **Body:**
 ```json
@@ -227,7 +227,7 @@ Validation failure envelope (HTTP 422):
 
 ### 3.8 Delete Image (Admin)
 - **Method:** `DELETE`
-- **Path:** `/api/admin/products/delete-image/{id}/{imageId}` (Compatibility alias: `/api/admin/products/{id}/images/{imageId}`)
+- **Path:** `/api/admin/products/{id}/images/{imageId}`
 - **Headers:** `Authorization: Bearer <token>`
 
 ---
@@ -344,8 +344,30 @@ Validation failure envelope (HTTP 422):
 
 ### 6.1 Public Products List
 - **Method:** `GET`
-- **Path:** `/api/products`
-- **Rules:** Only returns `status === 'published'` and `visibility === 'public'`. Excludes `cost_price`.
+- **Path:** `/api/products/get-products` (compatibility alias: `/api/products`)
+- **Rules:** Only returns `status === 'published'`, `visibility === 'public'` and `is_active === true`. Excludes `cost_price`.
+- **Pagination:** `page` defaults to `1`; `per_page` defaults to `20` and is clamped to `1..50`. Returns `data` plus `meta.current_page`, `meta.last_page`, `meta.per_page` and `meta.total`. An unknown category slug or ID returns an empty paginated result, rather than the unfiltered catalog.
+- **Filters:** `q`, `category` (slug or ID, includes immediate child categories), `seller` (slug or ID), `is_featured`, `is_drop_ready`, `is_new_arrival`, `min_price`, `max_price`. `sort` supports `latest`, `price_low`, `price_high`, `rating`. Price filters and sorting retain their existing product `base_price` behavior.
+
+Public card fields shared by list, featured and product-detail responses:
+
+| Field | Type | Meaning |
+| :--- | :--- | :--- |
+| `id`, `slug` | integer, string | Keep the numeric product ID for mutations; use the slug or ID for detail routes. |
+| `base_price`, `compare_price`, `discount_percent` | number, nullable number, nullable integer | Existing product-level pricing remains unchanged. A product-level comparison must not be paired with an unrelated variant's price. |
+| `has_variants` | boolean | Whether the product currently has at least one active, non-deleted variant. |
+| `price_from`, `price_to` | number | Minimum and maximum normal price across active variants (`price_override`, falling back to `base_price` per variant). With no active variants, both equal `base_price`. Includes active variants that are currently out of stock; the detail screen determines the selected option and its price. These are display ranges, not a checkout quote or Price Drop price. |
+| `track_inventory` | boolean | Whether stock limits are enforced. Zero stock on an untracked product must not be presented as sold out. |
+| `stock_quantity` | integer | Existing effective stock: sum of active variant stock when any non-deleted variant is configured, otherwise product stock. An aggregate across variants does not guarantee that one option meets the minimum order. |
+| `min_order_quantity` | integer | Minimum units for a purchase, normalized to at least one for the availability summary. |
+| `availability` | `in_stock`, `out_of_stock`, `not_tracked` | For tracked variant products, `in_stock` requires at least one active variant with enough units for `min_order_quantity`; for products without active variants, compares effective stock with that minimum. `not_tracked` makes no numeric stock promise. This describes inventory only; existing purchase-mode and campaign rules still apply. |
+| `image` | nullable string | Actual primary image URL, falling back to the first gallery image. `null` means no image is available; clients should render their own no-image state. |
+
+The paginated list also supplies viewer context:
+
+- `current_user: { has_picked: boolean, pick_id: integer|null }` reflects an existing Pick, including a private Pick. Guests receive `false` and `null`.
+- `picked_by_friends: { count: integer, users: array }` includes up to three confirmed friends with publicly visible Picks from active authors and active public products, newest first. User fields are `id`, `name`, `username`, `avatar_url`, `profile_url` and `recommendation_code`. Product detail and the paginated friends-who-picked endpoint enforce the same visibility scope. A recommendation entry must retain that code on its product route; the product's marketplace price does not change.
+- `/api/products/get-featured-products` uses the shared card fields but does not add the list's viewer context. Product detail supplies its existing, richer viewer context.
 
 ### 6.2 Public Product Detail
 - **Method:** `GET`
@@ -409,7 +431,7 @@ Validation failure envelope (HTTP 422):
   "notes": "Please call before arrival"
 }
 ```
-- **Response (201):** Full order record with status `'pending'` or `'awaiting_group'`, payment_status `'unpaid'`.
+- **Response (201):** Full order record with status `'pending'`, payment_status `'unpaid'`.
 
 ### 6.5 Customer Order History, Details & Timeline
 - **List Orders:** `GET /api/orders`
@@ -542,7 +564,7 @@ Retrieve complete detail of a specific business audit log including loaded relat
 
 | Domain | Event | Target Audience | Title / Message | Destination |
 | :--- | :--- | :--- | :--- | :--- |
-| **Auth** | `auth.customer_welcome` | Customer | Welcome to JashoreBro! 🎉 | `/profile` |
+| **Auth** | `auth.customer_welcome` | Customer | Welcome to AddaBuy! 🎉 | `/profile` |
 | **Auth** | `auth.new_customer_registered` | Admin | New Customer Registered | `/admin/users` |
 | **Orders** | `order.created` | Customer | Order Placed: #{order_number} | `/orders/{id}` |
 | **Orders** | `order.created_admin` | Admin | New Order: #{order_number} | `/admin/orders` |
@@ -747,7 +769,7 @@ In `GET /api/admin/orders`:
 
 - **Cumulative Account Capabilities:** A single user account can simultaneously act as a **Customer** (purchases items), a **Recommender** (curates picks & shares referral links for fixed commissions), a **Community Seller** (operates a personal branded storefront at `/shop/:slug`), and a **Drop Organizer** (initiates volume buying campaigns).
 - **Master Catalog & Central Inventory:** Community storefronts reference master catalog products/variants directly (`shop_listings`). Inventory is tracked once at the platform/warehouse level; sellers never duplicate products or hold stock.
-- **Fulfillment & Trust Guarantee:** JashoreBro handles warehousing, packaging, shipping, delivery, and cash/bKash collections directly. Community sellers bear zero shipping liability.
+- **Fulfillment & Trust Guarantee:** AddaBuy handles warehousing, packaging, shipping, delivery, and cash/bKash collections directly. Community sellers bear zero shipping liability.
 - **Commercial Formulas & Bounds:**
   - Master catalog products define:
     - $S$: `supplier_allocation_price` (wholesale base allocated to artisan producer/supplier)
@@ -774,10 +796,16 @@ In `GET /api/admin/orders`:
 ### 12.2 API Endpoints Matrix
 
 #### A. My Picks (Curated Product Recommendations)
-- `GET /api/community/picks`: Retrieve authenticated user's picks list.
-- `POST /api/community/picks/{productId}`: Curate product to user's picks. Body: `{ personal_caption, is_featured }`. Returns assigned `recommendation_code` (`REC-U{id}-P{id}`).
-- `DELETE /api/community/picks/{pickId}`: Remove product from user's picks.
-- `GET /api/community/users/{userId}/picks`: Publicly view another user's curated picks.
+- `GET /api/picks/get-my-picks`: Authenticated owner's collection. Returns `{ success, data: Pick[], picks: Pick[] }`. Supplying `page` or `per_page` enables standard `meta`; `per_page` defaults to 20 and is clamped to 1..50. Without those parameters, the compatibility response contains the complete owned collection. Private Picks and Picks for unavailable products remain manageable by their owner.
+- `POST /api/picks/add-pick`: Save an existing active public catalog product. Body: `{ product_id, caption?, personal_caption?, is_featured?, is_public? }`; captions are optional and at most 1000 characters. Returns HTTP 201 `{ success, has_picked: true, data: Pick, pick: Pick }`. A user/product pair is unique; duplicate saves return validation errors. Private saves do not notify followers. Saving a Pick does not create or change a product, inventory or marketplace price.
+- `PUT/PATCH /api/picks/update-pick/{pickId}`: Owner-only caption, `display_order`, `is_featured` and `is_public` changes. `personal_caption` is accepted as a caption alias; explicit `caption` takes precedence. Returns `{ success, data: Pick }` with the complete current safe product summary. Unknown or another user's Pick ID returns 404; `user_id` and `product_id` cannot be reassigned through this endpoint.
+- `DELETE /api/picks/delete-pick/{pickId}`: Delete the authenticated owner's Pick relation only. The catalog product, price and other users' Picks remain unchanged. Returns `{ success, has_picked: false }`; another user's Pick ID returns 404.
+- `GET /api/picks/get-user-picks/{usernameOrId}`: Public collection, returning `{ success, data: { user: { id, name, username }, picks: Pick[] }, meta? }`. The same optional `page`/`per_page` behavior applies. Only public Picks from active authors and active public products appear. Blocked viewers receive 403; inactive or missing authors return 404. Public ordering is featured first, then `display_order`, then newest Pick ID as a stable tie-breaker.
+- `GET /api/picks/lookup-pick-code/{code}`: Publicly accessible recommendation lookup returns the same safe Pick shape and enforces public/active/blocked visibility. It does not establish attribution; the existing verified-visit endpoint retains that responsibility.
+
+`Pick` contains `id`, `user_id`, `product_id`, `caption`, `personal_caption` (same value), `display_order`, `is_featured`, `is_public`, `recommendation_code`, `created_at`, `updated_at` and `product`. The product uses the customer-safe summary from section 6.1, including current `base_price`, `has_variants`, `price_from`, `price_to`, image, category, seller, availability and configured recommendation flags/amount. A safe `active_variants` list retains IDs, names, effective/public comparison prices, stock, attributes and image URLs for existing option-aware consumers, without internal allocations. `product.is_available` is true only for published/public/active products. Owner responses retain an unavailable product's title and current price with `is_available: false`; a deleted product relation is `null`. Clients must suppress public shopping/share actions for unavailable products and private Picks. Public product payloads exclude internal costs, supplier allocations, administrative fields and raw variant models.
+
+`GET /api/users/get-user-profile/{username}` retains its public identity/relationship envelope and adds `data.picks_meta: { current_page, last_page, per_page, total }` alongside `data.picks: Pick[]`. Use `picks_page` and `picks_per_page` (default 12, clamped 1..50) to access the complete public collection. `stats.picks_count` equals that public total. Inactive/missing authors return 404 and blocked viewers return 403. Bio, locality and district are actual profile values or `null`; no location or bio is fabricated. Private/unavailable Picks are excluded even when viewing one's own public profile; account management remains under My Picks.
 
 #### B. Community Storefront Studio & Public Store
 - `GET /api/community/shop/me`: Authenticated user's storefront details and listings.

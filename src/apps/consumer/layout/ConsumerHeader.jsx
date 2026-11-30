@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Search, ShoppingBag } from 'lucide-react'
-import logoBanner from '@/assets/jashorebrobannerlogo.png'
+import logoBanner from '@/assets/addabuybannerlogo.png'
 import { useAuth } from '@/features/auth/model/authContext'
 import { useCart } from '@/features/cart/model/cartContext'
 import { Avatar } from '@/shared/ui/Avatar'
@@ -29,7 +29,7 @@ export function ConsumerHeader() {
         <Link to="/" className="flex min-w-0 shrink-0 items-center" aria-label={t('shell.home')}>
           <img
             src={logoBanner}
-            alt="JashoreBro"
+            alt="AddaBuy"
             className="h-8 w-auto max-w-24 object-contain sm:h-9 sm:max-w-36"
           />
         </Link>

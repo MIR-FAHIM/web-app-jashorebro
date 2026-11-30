@@ -31,6 +31,7 @@ import {
   Check,
 } from 'lucide-react'
 import { Dialog } from '@/shared/ui/Dialog'
+import { resolveImageUrl } from '@/shared/lib/mediaUrl'
 import { Button } from '@/shared/ui/Button'
 import { adminCatalogApi } from '../../api/adminCatalogApi'
 
@@ -361,7 +362,7 @@ export function CategoryFormModal({
         {form.image_url && (
           <div className="flex items-center gap-3 p-2 bg-slate-950/60 rounded-xl border border-slate-800">
             <img
-              src={form.image_url}
+              src={resolveImageUrl(form.image_url)}
               alt="Preview"
               className="size-12 rounded-lg object-cover bg-slate-900 border border-slate-700"
               onError={(e) => {

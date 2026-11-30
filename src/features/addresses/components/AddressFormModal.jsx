@@ -1,3 +1,5 @@
+import { useLocale } from '@/shared/i18n/LocaleProvider'
+import { translateApiError } from '@/shared/i18n/errors'
 import { useState, useEffect } from 'react'
 import { Dialog } from '@/shared/ui/Dialog'
 import { Input } from '@/shared/ui/Input'
@@ -15,6 +17,7 @@ export function AddressFormModal({
   isInitialSetup = false,
   onDismissLater,
 }) {
+  const { t } = useLocale()
   const { user } = useAuth()
   const isEditing = Boolean(address?.id)
 
@@ -34,6 +37,7 @@ export function AddressFormModal({
   const [errors, setErrors] = useState({})
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [serverError, setServerError] = useState('')
+  const readError = (value) => !value ? undefined : typeof value === 'string' && value.startsWith('commerce11.') ? t(value) : translateApiError(typeof value === 'string' ? { message: value, status: 422 } : value, t, 'commerce11.address.saveError')
 
   // Populate form with prefilled values or editing target
   useEffect(() => {
@@ -86,22 +90,22 @@ export function AddressFormModal({
   const validate = () => {
     const errs = {}
     if (!formData.recipient_name.trim()) {
-      errs.recipient_name = 'Recipient name is required.'
+      errs.recipient_name = 'commerce11.address.recipientRequired'
     }
     if (!formData.recipient_phone.trim()) {
-      errs.recipient_phone = 'Recipient phone number is required.'
+      errs.recipient_phone = 'commerce11.address.phoneRequired'
     } else if (!/^01\d{9}$/.test(formData.recipient_phone.replace(/\D/g, ''))) {
-      errs.recipient_phone = 'Enter a valid 11-digit phone number (e.g. 01712345678).'
+      errs.recipient_phone = 'commerce11.address.phoneInvalid'
     }
 
     if (!formData.district.trim()) {
-      errs.district = 'District is required.'
+      errs.district = 'commerce11.address.districtRequired'
     }
     if (!formData.upazila.trim()) {
-      errs.upazila = 'Upazila / Area is required.'
+      errs.upazila = 'commerce11.address.upazilaRequired'
     }
     if (!formData.street_address.trim()) {
-      errs.street_address = 'Street/house address details are required.'
+      errs.street_address = 'commerce11.address.streetRequired'
     }
 
     setErrors(errs)
@@ -139,10 +143,10 @@ export function AddressFormModal({
       if (onSaved) onSaved(saved)
       onClose()
     } catch (err) {
-      if (err.errors) {
-        setErrors(err.errors)
+      if (err.errors || err.validationErrors) {
+        setErrors(Object.fromEntries(Object.entries(err.errors || err.validationErrors).map(([field, values]) => [field, { message: Array.isArray(values) ? values[0] : values, status: 422 }])))
       } else {
-        setServerError(err.message || 'Failed to save address. Please try again.')
+        setServerError(err)
       }
     } finally {
       setIsSubmitting(false)
@@ -155,14 +159,15 @@ export function AddressFormModal({
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title={isInitialSetup ? 'Add your delivery address' : (isEditing ? 'Edit delivery address' : 'Add new address')}
-      description={isInitialSetup ? 'Please add where you want your orders delivered.' : 'Manage your home, office, or pickup location for deliveries.'}
+      title={isInitialSetup ? t('commerce11.address.initialTitle') : (isEditing ? t('commerce11.address.editTitle') : t('commerce11.address.newTitle'))}
+      description={isInitialSetup ? t('commerce11.address.initialDescription') : t('commerce11.address.description')}
+      closeLabel={t('commerce11.address.close')}
       className="max-w-xl"
     >
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         {serverError && (
           <div role="alert" className="rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm text-danger">
-            {serverError}
+            {translateApiError(serverError, t, 'commerce11.address.saveError')}
           </div>
         )}
 
@@ -170,7 +175,7 @@ export function AddressFormModal({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <Input
-              label="Recipient Name *"
+              label={t('commerce11.address.recipient')}
               id="recipient_name"
               name="recipient_name"
               value={formData.recipient_name}
@@ -178,14 +183,14 @@ export function AddressFormModal({
                 setFormData({ ...formData, recipient_name: e.target.value })
                 setErrors({ ...errors, recipient_name: undefined })
               }}
-              placeholder="e.g. Fahim Ahmed"
-              error={errors.recipient_name}
+              placeholder={t('commerce11.auth.namePlaceholder')}
+              error={readError(errors.recipient_name)}
               required
             />
           </div>
           <div>
             <Input
-              label="Phone Number *"
+              label={t('commerce11.address.phone')}
               id="recipient_phone"
               name="recipient_phone"
               type="tel"
@@ -195,7 +200,7 @@ export function AddressFormModal({
                 setErrors({ ...errors, recipient_phone: undefined })
               }}
               placeholder="017xxxxxxxx"
-              error={errors.recipient_phone}
+              error={readError(errors.recipient_phone)}
               required
             />
           </div>
@@ -204,9 +209,7 @@ export function AddressFormModal({
         {/* Location Selectors: District & Upazila */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="district-select" className="text-sm font-medium text-soft">
-              District *
-            </label>
+            <label htmlFor="district-select" className="text-sm font-medium text-soft">{t('commerce11.address.district')}</label>
             <select
               id="district-select"
               value={formData.district}
@@ -214,18 +217,16 @@ export function AddressFormModal({
               className="w-full min-h-12 px-3.5 py-2.5 text-base bg-elevated border border-field-border rounded-xl text-ink focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand transition-colors"
             >
               {BANGLADESH_DISTRICTS.map((d) => (
-                <option key={d} value={d}>
-                  {d}
+                <option key={t(`commerce11.location.${d}`)} value={t(`commerce11.location.${d}`)}>
+                  {t(`commerce11.location.${d}`)}
                 </option>
               ))}
             </select>
-            {errors.district && <span className="text-sm text-danger">{errors.district}</span>}
+            {errors.district && <span className="text-sm text-danger">{readError(errors.district)}</span>}
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="upazila-select" className="text-sm font-medium text-soft">
-              Upazila / Thana *
-            </label>
+            <label htmlFor="upazila-select" className="text-sm font-medium text-soft">{t('commerce11.address.upazila')}</label>
             {currentUpazilaList.length > 0 ? (
               <select
                 id="upazila-select"
@@ -237,8 +238,8 @@ export function AddressFormModal({
                 className="w-full min-h-12 px-3.5 py-2.5 text-base bg-elevated border border-field-border rounded-xl text-ink focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand transition-colors"
               >
                 {currentUpazilaList.map((u) => (
-                  <option key={u} value={u}>
-                    {u}
+                  <option key={t(`commerce11.location.${u}`)} value={t(`commerce11.location.${u}`)}>
+                    {t(`commerce11.location.${u}`)}
                   </option>
                 ))}
               </select>
@@ -251,19 +252,17 @@ export function AddressFormModal({
                   setFormData({ ...formData, upazila: e.target.value })
                   setErrors({ ...errors, upazila: undefined })
                 }}
-                placeholder="Enter upazila or thana"
-                error={errors.upazila}
+                placeholder={t('commerce11.address.upazilaPlaceholder')}
+                error={readError(errors.upazila)}
               />
             )}
-            {errors.upazila && <span className="text-sm text-danger">{errors.upazila}</span>}
+            {errors.upazila && <span className="text-sm text-danger">{readError(errors.upazila)}</span>}
           </div>
         </div>
 
         {/* Detailed Street Address */}
         <div>
-          <label htmlFor="street_address" className="block text-sm font-medium text-soft mb-1.5">
-            Area & Street / House Address *
-          </label>
+          <label htmlFor="street_address" className="block text-sm font-medium text-soft mb-1.5">{t('commerce11.address.street')}</label>
           <textarea
             id="street_address"
             name="street_address"
@@ -273,33 +272,33 @@ export function AddressFormModal({
               setFormData({ ...formData, street_address: e.target.value })
               setErrors({ ...errors, street_address: undefined })
             }}
-            placeholder="House/Holding #, Road #, Neighborhood, Area"
+            placeholder={t('commerce11.address.streetPlaceholder')}
             className="w-full px-3.5 py-2.5 text-base bg-elevated border border-field-border rounded-xl text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand transition-colors"
             required
           />
-          {errors.street_address && <span className="text-sm text-danger mt-1 block">{errors.street_address}</span>}
+          {errors.street_address && <span className="text-sm text-danger mt-1 block">{readError(errors.street_address)}</span>}
         </div>
 
         {/* Landmark & Postal Code */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <Input
-              label="Nearby Landmark (Optional)"
+              label={t('commerce11.address.landmark')}
               id="landmark"
               name="landmark"
               value={formData.landmark}
               onChange={(e) => setFormData({ ...formData, landmark: e.target.value })}
-              placeholder="e.g. Beside City College"
+              placeholder={t('commerce11.address.landmarkPlaceholder')}
             />
           </div>
           <div>
             <Input
-              label="Postal Code (Optional)"
+              label={t('commerce11.address.postal')}
               id="postal_code"
               name="postal_code"
               value={formData.postal_code}
               onChange={(e) => setFormData({ ...formData, postal_code: e.target.value })}
-              placeholder="e.g. 7400"
+              placeholder={t('commerce11.address.postalPlaceholder')}
             />
           </div>
         </div>
@@ -307,7 +306,7 @@ export function AddressFormModal({
         {/* Address Label & Default Checkbox */}
         <div className="space-y-3 pt-1">
           <div>
-            <label className="block text-sm font-medium text-soft mb-1.5">Address Label</label>
+            <label className="block text-sm font-medium text-soft mb-1.5">{t('commerce11.address.label')}</label>
             <div className="flex gap-2">
               {[
                 { id: 'Home', icon: Home, text: 'Home' },
@@ -325,7 +324,7 @@ export function AddressFormModal({
                   }`}
                 >
                   <Icon size={16} />
-                  <span>{text}</span>
+                  <span>{t(`commerce11.addressLabel.${id}`)}</span>
                 </button>
               ))}
             </div>
@@ -338,7 +337,7 @@ export function AddressFormModal({
               onChange={(e) => setFormData({ ...formData, is_default: e.target.checked })}
               className="h-4 w-4 rounded border-field-border text-brand focus:ring-brand/30"
             />
-            <span className="text-sm font-medium text-ink">Set as primary delivery address</span>
+            <span className="text-sm font-medium text-ink">{t('commerce11.address.primary')}</span>
           </label>
         </div>
 
@@ -350,18 +349,14 @@ export function AddressFormModal({
               variant="outline"
               onClick={onDismissLater}
               className="w-full sm:w-auto text-muted"
-            >
-              Later
-            </Button>
+            >{t('commerce11.later')}</Button>
           ) : (
             <Button
               type="button"
               variant="outline"
               onClick={onClose}
               className="w-full sm:w-auto"
-            >
-              Cancel
-            </Button>
+            >{t('commerce11.cancel')}</Button>
           )}
 
           <Button
@@ -369,7 +364,7 @@ export function AddressFormModal({
             disabled={isSubmitting}
             className="w-full sm:w-auto font-medium"
           >
-            {isSubmitting ? 'Saving...' : (isInitialSetup ? 'Save & Continue' : (isEditing ? 'Update Address' : 'Save Address'))}
+            {isSubmitting ? t('commerce11.saving') : (isInitialSetup ? t('commerce11.address.saveContinue') : (isEditing ? t('commerce11.address.update') : t('commerce11.address.save')))}
           </Button>
         </div>
       </form>

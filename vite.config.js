@@ -17,7 +17,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target: 'https://backend.jashorebro.com',
+        target: 'https://backend.addabuy.com',
         changeOrigin: true,
         secure: false,
       },
