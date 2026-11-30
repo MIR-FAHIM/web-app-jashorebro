@@ -19,8 +19,16 @@ import { formatCurrency } from '@/shared/lib/formatCurrency'
 import { adminCatalogApi } from '../../api/adminCatalogApi'
 import { ProductFormModal } from './ProductFormModal'
 import { AttributesManagerModal } from './AttributesManagerModal'
+import { ResellerBrainCatalogTab } from './ResellerBrainCatalogTab'
+
+const RB_SYNC_LABEL = {
+  active: null,
+  unavailable: 'Hidden: out of stock on ResellerBrain',
+  price_too_low: 'Hidden: wholesale is above your price',
+}
 
 export default function CatalogPage() {
+  const [tab, setTab] = useState('mine') // mine | resellerbrain
   const [products, setProducts] = useState([])
   const [meta, setMeta] = useState({ total: 0, current_page: 1 })
   const [isLoading, setIsLoading] = useState(false)
@@ -145,6 +153,28 @@ export default function CatalogPage() {
         </div>
       </div>
 
+      {/* Catalog source tabs */}
+      <div role="tablist" aria-label="Catalog source" className="flex gap-1 rounded-2xl border border-slate-800 bg-slate-950/50 p-1 w-full sm:w-fit">
+        {[['mine', 'AddaBuy products'], ['resellerbrain', 'ResellerBrain catalog']].map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={tab === key}
+            onClick={() => setTab(key)}
+            className={`flex-1 sm:flex-none rounded-xl px-4 py-2 text-xs font-bold transition-all ${
+              tab === key ? 'bg-orange-500/15 text-orange-400 border border-orange-500/30' : 'text-slate-400 hover:bg-slate-800 hover:text-white border border-transparent'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'resellerbrain' ? (
+        <ResellerBrainCatalogTab onProductsChanged={loadProducts} />
+      ) : (
+      <>
       {/* Filter and Search Bar */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-b border-slate-800 pb-3">
         <div className="flex items-center gap-2 overflow-x-auto w-full sm:w-auto">
@@ -208,6 +238,18 @@ export default function CatalogPage() {
                         <p className="text-[11px] font-mono text-slate-400 mt-0.5">
                           {item.sku || `SKU-${item.id}`} · {item.variants_count ?? 0} variants
                         </p>
+                        {item.reseller_brain_link && (
+                          <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px]">
+                            <span className="rounded bg-sky-500/15 px-1.5 py-0.5 font-bold text-sky-300" title="Stock and wholesale price sync from ResellerBrain">
+                              ResellerBrain · wholesale {formatCurrency(item.reseller_brain_link.wholesale_price)}
+                            </span>
+                            {RB_SYNC_LABEL[item.reseller_brain_link.sync_status] && (
+                              <span className="rounded bg-red-500/15 px-1.5 py-0.5 font-bold text-red-300">
+                                {RB_SYNC_LABEL[item.reseller_brain_link.sync_status]}
+                              </span>
+                            )}
+                          </p>
+                        )}
                       </div>
                     </div>
                   </td>
@@ -278,6 +320,8 @@ export default function CatalogPage() {
           </table>
         </div>
       </Card>
+      </>
+      )}
 
       {/* Modals */}
       <ProductFormModal
