@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, Package, Plus, RefreshCw, Search } from 'lucide-react'
+import { AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, FolderTree, Package, Plus, RefreshCw, Search } from 'lucide-react'
 import { Card } from '@/shared/ui/Card'
 import { Button } from '@/shared/ui/Button'
 import { formatCurrency } from '@/shared/lib/formatCurrency'
@@ -24,6 +24,7 @@ export function ResellerBrainCatalogTab({ onProductsChanged }) {
   const [selected, setSelected] = useState({})
   const [modalProducts, setModalProducts] = useState(null)
   const [syncing, setSyncing] = useState(false)
+  const [syncingCategories, setSyncingCategories] = useState(false)
   const [notice, setNotice] = useState('')
 
   // The last answer from ResellerBrain, tagged with the request it belongs to;
@@ -88,6 +89,28 @@ export function ResellerBrainCatalogTab({ onProductsChanged }) {
     }
   }
 
+  const syncCategories = async () => {
+    // The categories are always copied; this only decides what happens to products already added.
+    const overwrite = window.confirm(
+      'The ResellerBrain categories will be copied into AddaBuy.\n\n' +
+      'Also move ALL products you already added from ResellerBrain into their ResellerBrain category?\n' +
+      'This replaces the categories you chose for them.\n\n' +
+      'OK = yes, move them all.   Cancel = no, only place products waiting in "Others".'
+    )
+    setSyncingCategories(true)
+    setNotice('')
+    try {
+      const res = await resellerBrainApi.syncCategories({ overwrite })
+      setNotice(res.message || 'Categories synced.')
+      load()
+      onProductsChanged?.()
+    } catch (err) {
+      setNotice(err.message || 'Category sync failed.')
+    } finally {
+      setSyncingCategories(false)
+    }
+  }
+
   const imported = () => {
     setSelected({})
     load()
@@ -125,6 +148,9 @@ export function ResellerBrainCatalogTab({ onProductsChanged }) {
               <Plus size={15} /> Add {selectedList.length} selected
             </Button>
           )}
+          <Button variant="secondary" size="sm" onClick={syncCategories} isLoading={syncingCategories} className="gap-1.5 border-slate-700 bg-slate-800 font-bold text-slate-200 hover:bg-slate-700">
+            {!syncingCategories && <FolderTree size={14} />} Sync categories
+          </Button>
           <Button variant="secondary" size="sm" onClick={syncNow} isLoading={syncing} className="gap-1.5 border-slate-700 bg-slate-800 font-bold text-slate-200 hover:bg-slate-700">
             {!syncing && <RefreshCw size={14} />} Sync stock &amp; prices
           </Button>
@@ -196,6 +222,11 @@ export function ResellerBrainCatalogTab({ onProductsChanged }) {
                   <div>
                     <p className="line-clamp-2 font-bold leading-snug text-white" title={p.name}>{p.name}</p>
                     <p className="mt-0.5 text-[11px] text-slate-500">{p.category?.name || 'Uncategorised'} · #{p.id}</p>
+                    {p.addabuy_category && (
+                      <p className="mt-0.5 text-[11px] text-emerald-400" title="AddaBuy category this product goes into">
+                        → AddaBuy: {p.addabuy_category.name}
+                      </p>
+                    )}
                   </div>
 
                   <dl className="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px]">

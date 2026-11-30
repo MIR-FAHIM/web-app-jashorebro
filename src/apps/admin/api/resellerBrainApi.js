@@ -36,6 +36,11 @@ export const resellerBrainApi = {
     return apiClient('/admin/resellerbrain/sync', { method: 'POST' })
   },
 
+  /** Copies the ResellerBrain category tree into AddaBuy and places added products in it. */
+  syncCategories({ overwrite = false } = {}) {
+    return apiClient('/admin/resellerbrain/categories/sync', { method: 'POST', data: { overwrite } })
+  },
+
   sendOrder(orderId) {
     return apiClient(`/admin/resellerbrain/orders/${orderId}/send`, { method: 'POST' })
   },

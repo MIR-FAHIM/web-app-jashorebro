@@ -56,7 +56,12 @@ export function ResellerBrainImportModal({ isOpen, onClose, products, defaultMar
   }), [products, mode, value])
 
   const blocked = rows.some((r) => r.tooLow) || value === '' || Number(value) < 0
-  const needsCategory = status === 'published' && !categoryId
+  // "Same as ResellerBrain" (empty) works when every product has a ResellerBrain category.
+  const withoutRbCategory = products.filter((p) => !p.category?.id)
+  const needsCategory = status === 'published' && !categoryId && withoutRbCategory.length > 0
+  const autoLabel = single
+    ? (single.addabuy_category?.name || single.category?.name || null)
+    : null
 
   const submit = async (event) => {
     event.preventDefault()
@@ -182,9 +187,18 @@ export function ResellerBrainImportModal({ isOpen, onClose, products, defaultMar
             <label className="block">
               <span className="mb-1 block text-slate-400">AddaBuy category</span>
               <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={fieldClass}>
-                <option value="">Choose later</option>
+                <option value="">
+                  {autoLabel ? `Same as ResellerBrain: ${autoLabel}` : 'Same as ResellerBrain (auto)'}
+                </option>
                 {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
+              {!categoryId && (
+                <span className="mt-1 block text-[11px] text-slate-500">
+                  {withoutRbCategory.length === 0
+                    ? 'Uses the same category as on ResellerBrain.'
+                    : `${withoutRbCategory.length} product(s) have no ResellerBrain category and go to "Others" as drafts.`}
+                </span>
+              )}
             </label>
             <fieldset>
               <legend className="mb-1 text-slate-400">Show on AddaBuy</legend>
@@ -198,7 +212,7 @@ export function ResellerBrainImportModal({ isOpen, onClose, products, defaultMar
               </div>
             </fieldset>
           </div>
-          {needsCategory && <p className="text-[11px] text-amber-400">Choose a category to publish now.</p>}
+          {needsCategory && <p className="text-[11px] text-amber-400">Some products have no ResellerBrain category. Choose a category to publish now.</p>}
 
           {single && (
             <label className="block">
