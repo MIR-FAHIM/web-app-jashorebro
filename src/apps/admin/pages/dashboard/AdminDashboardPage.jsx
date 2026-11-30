@@ -10,7 +10,6 @@ import {
   Plus,
   ShieldCheck,
   ShoppingBag,
-  ExternalLink,
   Sparkles,
   TrendingUp,
 } from 'lucide-react'
@@ -59,25 +58,25 @@ export default function AdminDashboardPage() {
   const navigate = useNavigate()
   const [statsData, setStatsData] = useState(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
 
   useEffect(() => {
-    async function loadStats() {
-      setIsLoading(true)
-      const data = await adminApi.getOverview()
-      if (data) {
-        setStatsData(data)
-      }
-      setIsLoading(false)
-    }
-    loadStats()
+    let alive = true
+    adminApi.getOverview()
+      .then((data) => { if (alive) { setStatsData(data); setLoadError(false) } })
+      .catch(() => { if (alive) setLoadError(true) })
+      .finally(() => { if (alive) setIsLoading(false) })
+    return () => { alive = false }
   }, [])
 
   const counts = statsData?.counts || {}
+  // Real numbers only: 0 shows as 0; missing data shows a dash, never a placeholder.
+  const show = (value) => (isLoading ? '…' : typeof value === 'number' ? value.toLocaleString('en-US') : '—')
 
   const stats = [
     {
       title: 'Active Drops',
-      value: counts.active_drops ?? '14',
+      value: show(counts.active_drops),
       note: 'Volume threshold discounts live',
       icon: Flame,
       tone: 'text-orange-400 bg-orange-500/15 border border-orange-500/30',
@@ -85,7 +84,7 @@ export default function AdminDashboardPage() {
     },
     {
       title: 'Community Members',
-      value: counts.total_users ? counts.total_users.toString() : '842',
+      value: show(counts.total_users),
       note: 'Registered curators & buyers',
       icon: Users,
       tone: 'text-blue-400 bg-blue-500/15 border border-blue-500/30',
@@ -93,7 +92,7 @@ export default function AdminDashboardPage() {
     },
     {
       title: 'Jashore Producers',
-      value: counts.total_sellers ? counts.total_sellers.toString() : '16',
+      value: show(counts.total_sellers),
       note: 'Local merchants in Kotwali & Benapole',
       icon: Store,
       tone: 'text-emerald-400 bg-emerald-500/15 border border-emerald-500/30',
@@ -151,6 +150,12 @@ export default function AdminDashboardPage() {
           </Button>
         </div>
       </div>
+
+      {loadError && (
+        <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-300">
+          Overview numbers could not be loaded from the server. Check that you are signed in as an admin and the backend is reachable, then refresh.
+        </p>
+      )}
 
       {/* Primary KPI Grid */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -300,7 +305,7 @@ export default function AdminDashboardPage() {
                   <span>Producer Verifications</span>
                 </div>
                 <Badge size="xs" variant="unlocked" className="bg-emerald-500/20 text-emerald-300">
-                  {counts.pending_sellers ?? 2} pending
+                  {show(counts.pending_sellers)} pending
                 </Badge>
               </button>
 

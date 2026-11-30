@@ -8,13 +8,9 @@ export const adminApi = {
    * Fetch executive KPIs and platform health.
    */
   async getOverview() {
-    try {
-      const res = await apiClient('/admin/overview/get-overview')
-      return res.data
-    } catch {
-      // Graceful fallback if offline or backend route error
-      return null
-    }
+    // Throws on failure so the dashboard can say so instead of showing made-up numbers.
+    const res = await apiClient('/admin/overview/get-overview')
+    return res.data
   },
 
   /**
